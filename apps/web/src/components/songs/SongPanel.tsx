@@ -1,31 +1,150 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ExternalLink, Loader2, Search, Star } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, ExternalLink, Loader2, Lock, Search, Star } from "lucide-react";
 import { fetchSongSheet, searchSongs } from "../../lib/api/songs";
 import { findLibraryChord } from "../../lib/music/chordLibrary";
 import { buildChord } from "../../lib/music/chordBuilder";
+import { parseChordSheet } from "../../lib/music/parseChordSheet";
 import { useCustomChords } from "../../store/customChordStore";
 import { useBoardStore } from "../../store/boardStore";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
 /**
  * Song search needs the local song server, which is for personal use only and is
- * never deployed. Hosted builds set VITE_SONG_SEARCH=off and show how to run it locally.
+ * never deployed. Hosted builds set VITE_SONG_SEARCH=off: search mode is locked there
+ * and the panel offers pasting a sheet instead.
  */
 const SONG_SEARCH_ENABLED = import.meta.env.VITE_SONG_SEARCH !== "off";
 
-type View =
+type SearchView =
   | { kind: "idle" }
   | { kind: "loading"; label: string }
   | { kind: "error"; message: string }
   | { kind: "results"; query: string; results: SongSearchResult[] }
   | { kind: "sheet"; sheet: SongSheet };
 
-export default function SongPanel() {
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState<View>({ kind: "idle" });
-  const [lastResults, setLastResults] = useState<SongSearchResult[]>([]);
+type Mode = "search" | "paste";
+
+const RUN_LOCALLY_URL = "https://github.com/propiony/chordsense#run-it";
+const PASTE_STORAGE_KEY = "chordsense-pasted-sheet";
+
+/** Library or custom fingering if there is one, otherwise a generated shape. */
+function usePlayChord() {
   const [activeChord, setActiveChord] = useState<string | null>(null);
   const loadChord = useBoardStore((state) => state.loadChord);
+  const customChords = useCustomChords((state) => state.chords);
+
+  const playChord = (name: string) => {
+    const known = findLibraryChord(name, customChords);
+    const built = known ? null : buildChord(name);
+    const chord = known ?? (built?.ok ? built.chord : null);
+    if (!chord) return;
+    loadChord(chord);
+    setActiveChord(name);
+  };
+
+  return { activeChord, setActiveChord, playChord };
+}
+
+export default function SongPanel() {
+  // The hosted site can't search, so it starts on (and stays in) paste mode.
+  const [mode, setMode] = useState<Mode>(SONG_SEARCH_ENABLED ? "search" : "paste");
+
+  return (
+    <aside className="ui-card flex max-h-[calc(100vh-3rem)] flex-col rounded-2xl xl:sticky xl:top-6">
+      <div className="p-5 pb-0">
+        <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
+        <p className="mt-1 text-xs text-subtle">
+          Get a song&apos;s chords, then click a chord to put it on the fretboard.
+        </p>
+
+        <div
+          role="radiogroup"
+          aria-label="How to get a song's chords"
+          className="mt-4 grid grid-cols-2 gap-1 rounded-lg border border-edge bg-panel p-1"
+        >
+          <ModeButton
+            selected={mode === "search"}
+            disabled={!SONG_SEARCH_ENABLED}
+            onSelect={() => setMode("search")}
+            testId="mode-search"
+            title={SONG_SEARCH_ENABLED ? undefined : "Only available when you run ChordSense on your computer"}
+          >
+            {SONG_SEARCH_ENABLED ? <Search className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+            Search Ultimate Guitar
+          </ModeButton>
+          <ModeButton
+            selected={mode === "paste"}
+            onSelect={() => setMode("paste")}
+            testId="mode-paste"
+          >
+            <ClipboardPaste className="h-4 w-4" />
+            Paste a sheet
+          </ModeButton>
+        </div>
+
+        {!SONG_SEARCH_ENABLED && (
+          <p className="mt-2 text-xs text-subtle" data-testid="search-locked-note">
+            Searching Ultimate Guitar only works when you{" "}
+            <a href={RUN_LOCALLY_URL} target="_blank" rel="noreferrer" className="text-accent-2 hover:underline">
+              run ChordSense on your computer
+            </a>
+            . Here, paste a sheet you&apos;ve copied instead.
+          </p>
+        )}
+      </div>
+
+      {/* Both stay mounted so switching back keeps your results or your paste. */}
+      {SONG_SEARCH_ENABLED && (
+        <div className={mode === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <SearchMode />
+        </div>
+      )}
+      <div className={mode === "paste" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        <PasteMode />
+      </div>
+    </aside>
+  );
+}
+
+function ModeButton({
+  selected,
+  disabled = false,
+  onSelect,
+  testId,
+  title,
+  children,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+  testId: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      title={title}
+      data-testid={testId}
+      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        selected ? "bg-accent text-on-accent" : "text-muted enabled:hover:bg-control enabled:hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Search Ultimate Guitar through the local song server (local runs only). */
+function SearchMode() {
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState<SearchView>({ kind: "idle" });
+  const [lastResults, setLastResults] = useState<SongSearchResult[]>([]);
+  const { activeChord, setActiveChord, playChord } = usePlayChord();
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
@@ -62,29 +181,10 @@ export default function SongPanel() {
     setView({ kind: "sheet", sheet });
   };
 
-  const customChords = useCustomChords((state) => state.chords);
-
-  /** Library or custom fingering if there is one, otherwise a generated shape. */
-  const playChord = (name: string) => {
-    const known = findLibraryChord(name, customChords);
-    const built = known ? null : buildChord(name);
-    const chord = known ?? (built?.ok ? built.chord : null);
-    if (!chord) return;
-    loadChord(chord);
-    setActiveChord(name);
-  };
-
-  if (!SONG_SEARCH_ENABLED) return <SongSearchUnavailable />;
-
   return (
-    <aside className="ui-card flex max-h-[calc(100vh-3rem)] flex-col rounded-2xl xl:sticky xl:top-6">
+    <>
       <div className="border-b border-line p-5">
-        <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
-        <p className="mt-1 text-xs text-subtle">
-          Search Ultimate Guitar, then click a chord to put it on the fretboard.
-        </p>
-
-        <form onSubmit={onSearch} className="mt-4 flex gap-2" role="search">
+        <form onSubmit={onSearch} className="flex gap-2" role="search">
           <label className="relative flex-1">
             <span className="sr-only">Song or artist</span>
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-subtle" />
@@ -132,6 +232,7 @@ export default function SongPanel() {
             sheet={view.sheet}
             activeChord={activeChord}
             onChord={playChord}
+            backLabel="Back to results"
             onBack={
               lastResults.length > 0
                 ? () => setView({ kind: "results", query: query.trim(), results: lastResults })
@@ -144,34 +245,135 @@ export default function SongPanel() {
       <p className="border-t border-line px-5 py-3 text-[11px] text-faint">
         Chord sheets come from Ultimate Guitar and belong to their authors. For personal use only.
       </p>
-    </aside>
+    </>
   );
 }
 
-function SongSearchUnavailable() {
+const readStored = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(PASTE_STORAGE_KEY) ?? "null") as
+      | { title: string; text: string }
+      | null;
+  } catch {
+    return null;
+  }
+};
+
+/** Paste chords and lyrics copied from anywhere; everything stays in the browser. */
+function PasteMode() {
+  const [stored] = useState(readStored);
+  const [title, setTitle] = useState(stored?.title ?? "");
+  const [text, setText] = useState(stored?.text ?? "");
+  const [shown, setShown] = useState<SongSheet | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { activeChord, setActiveChord, playChord } = usePlayChord();
+
+  // Keep the paste for this browser session, like the custom chords.
+  useEffect(() => {
+    sessionStorage.setItem(PASTE_STORAGE_KEY, JSON.stringify({ title, text }));
+  }, [title, text]);
+
+  const onShow = (event: FormEvent) => {
+    event.preventDefault();
+    const { lines, chords } = parseChordSheet(text);
+    if (chords.length === 0) {
+      setError("No chords found. Put chords on their own line above the lyrics, or inline like [G]Amazing [C]grace.");
+      return;
+    }
+    setError(null);
+    setActiveChord(null);
+    setShown({
+      song: title.trim() || "Pasted sheet",
+      artist: "",
+      key: null,
+      capo: null,
+      tuning: null,
+      difficulty: null,
+      chords,
+      lines,
+      url: "",
+    });
+  };
+
+  const searchUrl = `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(title.trim())}`;
+
   return (
-    <aside className="ui-card rounded-2xl p-5 xl:sticky xl:top-6" data-testid="song-search-unavailable">
-      <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
-      <p className="mt-3 text-sm text-muted">
-        Searching songs on Ultimate Guitar only works when you run ChordSense on your own
-        computer. Their chord sheets are for personal use, so this hosted version doesn't fetch them.
-      </p>
-      <p className="mt-3 text-sm text-muted">To use it, clone the repository and run:</p>
-      <pre className="ui-panel mt-2 overflow-x-auto rounded-lg p-3 font-mono text-xs text-ink">
-        pnpm install{"\n"}pnpm dev
-      </pre>
-      <a
-        href="https://github.com/propiony/chordsense#run-it"
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-flex items-center gap-1 text-sm text-accent-2 hover:underline"
-      >
-        How to run it locally <ExternalLink className="h-3.5 w-3.5" />
-      </a>
-      <p className="mt-4 text-sm text-subtle">
-        Everything else works here: the fretboard, chord library, typed chords, strumming and patterns.
-      </p>
-    </aside>
+    <div className="min-h-48 flex-1 overflow-y-auto p-5">
+      {shown ? (
+        <SheetView
+          sheet={shown}
+          activeChord={activeChord}
+          onChord={playChord}
+          backLabel="Edit sheet"
+          onBack={() => setShown(null)}
+        />
+      ) : (
+        <form onSubmit={onShow} className="flex flex-col gap-3" data-testid="paste-form">
+          <label className="text-xs font-medium text-muted">
+            Song title <span className="font-normal text-faint">(optional)</span>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="e.g. Amazing Grace"
+              className="mt-1 block w-full rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+            />
+          </label>
+
+          <label className="text-xs font-medium text-muted">
+            Chords and lyrics
+            <textarea
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                setError(null);
+              }}
+              rows={12}
+              spellCheck={false}
+              placeholder={"Paste a chord sheet, e.g.\n\n[Verse]\nG              C        G\nAmazing grace, how sweet the sound"}
+              className="mt-1 block w-full resize-y rounded-lg border border-edge bg-panel px-3 py-2 font-mono text-[13px] leading-5 text-ink placeholder:font-sans placeholder:text-faint focus:border-accent focus:outline-none"
+            />
+          </label>
+
+          {error && (
+            <p className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={!text.trim()}
+              className="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Show chords
+            </button>
+            {text && (
+              <button
+                type="button"
+                onClick={() => {
+                  setText("");
+                  setTitle("");
+                  setError(null);
+                }}
+                className="cursor-pointer rounded-lg border border-edge px-3 py-2 text-sm text-muted transition hover:border-edge-strong hover:text-ink"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-subtle">
+            Copy a sheet from any site and paste it here. Works with chords above the lyrics, inline
+            chords like <span className="font-mono">[G]Amazing</span>, and section headings like{" "}
+            <span className="font-mono">[Chorus]</span>.{" "}
+            <a href={searchUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent-2 hover:underline">
+              Find {title.trim() ? `“${title.trim()}”` : "a song"} on Ultimate Guitar <ExternalLink className="h-3 w-3" />
+            </a>
+          </p>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -220,11 +422,13 @@ function SheetView({
   activeChord,
   onChord,
   onBack,
+  backLabel = "Back",
 }: {
   sheet: SongSheet;
   activeChord: string | null;
   onChord: (name: string) => void;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const facts = [
     sheet.key && `Key ${sheet.key}`,
@@ -240,12 +444,12 @@ function SheetView({
           onClick={onBack}
           className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-accent"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to results
+          <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
         </button>
       )}
 
       <h3 className="ui-heading text-2xl text-ink">{sheet.song}</h3>
-      <p className="text-sm text-muted">{sheet.artist}</p>
+      {sheet.artist && <p className="text-sm text-muted">{sheet.artist}</p>}
 
       {facts.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -257,14 +461,16 @@ function SheetView({
         </div>
       )}
 
-      <a
-        href={sheet.url}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
-      >
-        Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
-      </a>
+      {sheet.url && (
+        <a
+          href={sheet.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
+        >
+          Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
+        </a>
+      )}
 
       {/* Every chord in the song */}
       <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
