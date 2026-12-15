@@ -7,6 +7,12 @@ import { useCustomChords } from "../../store/customChordStore";
 import { useBoardStore } from "../../store/boardStore";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
+/**
+ * Song search needs the local song server, which is for personal use only and is
+ * never deployed. Hosted builds set VITE_SONG_SEARCH=off and show how to run it locally.
+ */
+const SONG_SEARCH_ENABLED = import.meta.env.VITE_SONG_SEARCH !== "off";
+
 type View =
   | { kind: "idle" }
   | { kind: "loading"; label: string }
@@ -67,6 +73,8 @@ export default function SongPanel() {
     loadChord(chord);
     setActiveChord(name);
   };
+
+  if (!SONG_SEARCH_ENABLED) return <SongSearchUnavailable />;
 
   return (
     <aside className="ui-card flex max-h-[calc(100vh-3rem)] flex-col rounded-2xl xl:sticky xl:top-6">
@@ -135,6 +143,33 @@ export default function SongPanel() {
 
       <p className="border-t border-line px-5 py-3 text-[11px] text-faint">
         Chord sheets come from Ultimate Guitar and belong to their authors. For personal use only.
+      </p>
+    </aside>
+  );
+}
+
+function SongSearchUnavailable() {
+  return (
+    <aside className="ui-card rounded-2xl p-5 xl:sticky xl:top-6" data-testid="song-search-unavailable">
+      <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
+      <p className="mt-3 text-sm text-muted">
+        Searching songs on Ultimate Guitar only works when you run ChordSense on your own
+        computer. Their chord sheets are for personal use, so this hosted version doesn't fetch them.
+      </p>
+      <p className="mt-3 text-sm text-muted">To use it, clone the repository and run:</p>
+      <pre className="ui-panel mt-2 overflow-x-auto rounded-lg p-3 font-mono text-xs text-ink">
+        pnpm install{"\n"}pnpm dev
+      </pre>
+      <a
+        href="https://github.com/propiony/chordsense#run-it"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-flex items-center gap-1 text-sm text-accent-2 hover:underline"
+      >
+        How to run it locally <ExternalLink className="h-3.5 w-3.5" />
+      </a>
+      <p className="mt-4 text-sm text-subtle">
+        Everything else works here: the fretboard, chord library, typed chords, strumming and patterns.
       </p>
     </aside>
   );
