@@ -1,6 +1,6 @@
 import { NOTE_NAMES, pitchClass } from "./notes";
 
-interface ChordTemplate {
+export interface ChordTemplate {
   suffix: string;
   name: string;
   intervals: number[];
@@ -10,7 +10,7 @@ interface ChordTemplate {
  * Ordered roughly from most to least common — earlier templates win ties.
  * Intervals are semitones above the root.
  */
-const CHORD_TEMPLATES: ChordTemplate[] = [
+export const CHORD_TEMPLATES: ChordTemplate[] = [
   { suffix: "", name: "major", intervals: [0, 4, 7] },
   { suffix: "m", name: "minor", intervals: [0, 3, 7] },
   { suffix: "7", name: "dominant 7th", intervals: [0, 4, 7, 10] },
@@ -50,6 +50,8 @@ export interface ChordMatch {
   /** Human readable name, e.g. "A minor 7th". */
   fullName: string;
   root: string;
+  /** Chord-type suffix without root or bass, e.g. "m7". */
+  suffix: string;
   bass: string;
   /** True when the 5th is implied rather than played. */
   omitsFifth: boolean;
@@ -129,7 +131,7 @@ export function detectChord(midiNotes: number[]): ChordAnalysis {
         templateIndex;
 
       candidates.push({
-        match: { symbol, fullName, root, bass: bass!, omitsFifth },
+        match: { symbol, fullName, root, suffix: template.suffix, bass: bass!, omitsFifth },
         score,
       });
     });

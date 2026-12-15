@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ExternalLink, Loader2, Search, Star } from "lucide-react";
 import { fetchSongSheet, searchSongs } from "../../lib/api/songs";
 import { findLibraryChord } from "../../lib/music/chordLibrary";
+import { buildChord } from "../../lib/music/chordBuilder";
+import { useCustomChords } from "../../store/customChordStore";
 import { useBoardStore } from "../../store/boardStore";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
@@ -54,8 +56,13 @@ export default function SongPanel() {
     setView({ kind: "sheet", sheet });
   };
 
+  const customChords = useCustomChords((state) => state.chords);
+
+  /** Library or custom fingering if there is one, otherwise a generated shape. */
   const playChord = (name: string) => {
-    const chord = findLibraryChord(name);
+    const known = findLibraryChord(name, customChords);
+    const built = known ? null : buildChord(name);
+    const chord = known ?? (built?.ok ? built.chord : null);
     if (!chord) return;
     loadChord(chord);
     setActiveChord(name);
@@ -283,13 +290,18 @@ function ChordChip({
   onChord: (name: string) => void;
   pill?: boolean;
 }) {
-  const inLibrary = Boolean(findLibraryChord(name));
+  const customChords = useCustomChords((state) => state.chords);
+  // Unknown spellings (e.g. "N.C.", unusual extensions) can't be shown.
+  const inLibrary = useMemo(
+    () => Boolean(findLibraryChord(name, customChords)) || buildChord(name).ok,
+    [name, customChords]
+  );
   const base = pill ? "rounded-md border px-2 py-0.5 font-mono text-sm" : "";
 
   if (!inLibrary) {
     return (
       <span
-        title={`${name}: no fingering in the chord library yet`}
+        title={`${name}: no shape found in the first five frets`}
         className={`${base} font-bold text-orange-300/50 ${pill ? "border-[#303541]" : ""}`}
       >
         {name}

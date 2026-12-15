@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Hand } from "lucide-react";
+import { ArrowDown, ArrowUp, Hand, X } from "lucide-react";
 import type { Finger, FingerPosition, GuitarString } from "../../types/guitar";
 import { detectChord } from "../../lib/music/chordDetection";
 import { OPEN_STRING_MIDI } from "../../lib/music/notes";
@@ -14,7 +14,9 @@ import {
   type ChordGroup,
 } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
+import { useCustomChords } from "../../store/customChordStore";
 import ChordDisplay from "./ChordDisplay";
+import ChordLookup from "./ChordLookup";
 import StrumPatternBuilder from "./StrumPatternBuilder";
 
 const STRINGS: GuitarString[] = [6, 5, 4, 3, 2, 1];
@@ -66,7 +68,7 @@ const FINGER_STYLES: Record<
 
 const FINGERS: Finger[] = ["index", "middle", "ring", "pinky"];
 
-const CHORD_GROUPS: ChordGroup[] = ["Major", "Minor", "7th"];
+const CHORD_GROUPS: ChordGroup[] = ["Major", "Minor", "7th", "Custom"];
 
 /** One finger pressing two or more strings on the same fret is a barre. */
 function findBarres(positions: FingerPosition[]) {
@@ -241,8 +243,12 @@ export default function GuitarFretboard() {
     );
   };
 
+  const customChords = useCustomChords((state) => state.chords);
+  const removeCustom = useCustomChords((state) => state.remove);
+  const library = [...CHORD_LIBRARY, ...customChords];
+
   /** Library chord whose sounding notes match the board, if any. */
-  const activeChord = CHORD_LIBRARY.find((chord) =>
+  const activeChord = library.find((chord) =>
     shapeToFrets(chord.shape).every((fret, index) => fret === soundingFrets[index])
   );
 
@@ -277,28 +283,42 @@ export default function GuitarFretboard() {
           Chord library · click a chord, then strum or play the pattern
         </p>
 
+        <ChordLookup />
+
         <div className="flex flex-col gap-2">
-          {CHORD_GROUPS.map((group) => (
+          {CHORD_GROUPS.filter((group) => library.some((chord) => chord.group === group)).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-1.5">
               <span className="w-14 shrink-0 text-xs text-gray-500">{group}</span>
-              {CHORD_LIBRARY.filter((chord) => chord.group === group).map((chord) => {
+              {library.filter((chord) => chord.group === group).map((chord) => {
                 const isActive = activeChord === chord;
+                const isCustom = group === "Custom";
 
                 return (
-                  <button
-                    key={chord.name}
-                    onClick={() => loadChord(chord)}
-                    aria-pressed={isActive}
-                    title={`${chord.name} · ${chord.shape}`}
-                    data-testid={`chord-${chord.name}`}
-                    className={`min-w-12 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${
-                      isActive
-                        ? "border-orange-400 bg-orange-500/15 text-orange-300"
-                        : "border-[#414653] bg-[#292D36] text-gray-300 hover:border-gray-500 hover:text-gray-100"
-                    }`}
-                  >
-                    {chord.name}
-                  </button>
+                  <span key={chord.name} className="relative">
+                    <button
+                      onClick={() => loadChord(chord)}
+                      aria-pressed={isActive}
+                      title={`${chord.name} · ${chord.shape}`}
+                      data-testid={`chord-${chord.name}`}
+                      className={`min-w-12 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${
+                        isActive
+                          ? "border-orange-400 bg-orange-500/15 text-orange-300"
+                          : "border-[#414653] bg-[#292D36] text-gray-300 hover:border-gray-500 hover:text-gray-100"
+                      }`}
+                    >
+                      {chord.name}
+                    </button>
+                    {isCustom && (
+                      <button
+                        onClick={() => removeCustom(chord.name)}
+                        aria-label={`Remove ${chord.name} from custom chords`}
+                        title="Remove"
+                        className="absolute -top-1.5 -right-1.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-[#414653] bg-[#191C23] text-gray-400 hover:border-red-400 hover:text-red-400"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                  </span>
                 );
               })}
             </div>

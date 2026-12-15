@@ -1,6 +1,6 @@
 import type { Finger, FingerPosition, GuitarString } from "../../types/guitar";
 
-export type ChordGroup = "Major" | "Minor" | "7th";
+export type ChordGroup = "Major" | "Minor" | "7th" | "Custom";
 
 export interface ChordShape {
   /** Chord symbol, also the expected result of chord detection. */
@@ -94,11 +94,14 @@ export const shapeToFrets = (shape: string): (number | null)[] =>
   shape.split("").map((c) => (c === "x" ? null : Number(c)));
 
 /** Library chord for a chord name from a song sheet, accepting common spellings ("Amin", "CM7"). */
-export function findLibraryChord(name: string): ChordShape | undefined {
+export function findLibraryChord(
+  name: string,
+  extra: ChordShape[] = []
+): ChordShape | undefined {
   const normalized = name
     .trim()
     .replace(/min(?!or)/, "m")
     .replace(/M7$/, "maj7")
     .replace(/^([A-G][#b]?)maj$/, "$1");
-  return CHORD_LIBRARY.find((chord) => chord.name === normalized);
+  return [...CHORD_LIBRARY, ...extra].find((chord) => chord.name === normalized);
 }
