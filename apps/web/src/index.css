@@ -139,6 +139,68 @@ html[data-theme="poster"] {
   --finger-outline-width: 3px;
 }
 
+/* Mixing Desk: studio console, dark panels, LED-green and amber, mono labels. */
+html[data-theme="desk"] {
+  --font-display: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-page: #121417;
+  --color-card: #1a1d21;
+  --color-panel: #15181b;
+  --color-control: #24282d;
+  --color-control-hover: #2c3036;
+  --color-line: #2c3036;
+  --color-edge: #3a3f46;
+  --color-edge-strong: #5a616b;
+  --color-ink: #e6e8eb;
+  --color-ink-soft: #c5cad1;
+  --color-muted: #a3aab4;
+  --color-subtle: #8f97a1;
+  --color-faint: #78808a;
+  --color-accent: #3ddc97;
+  --color-accent-hover: #5fe6ab;
+  --color-accent-strong: #8af0c2;
+  --color-on-accent: #0b0c0e;
+  --color-accent-2: #ffb020;
+  --color-danger: #ff6b5b;
+  --color-success: #3ddc97;
+  --color-fb-wood: #0b0c0e;
+  --color-fb-inlay: #2c3036;
+  --color-fb-fret: #3a3f46;
+  --color-fb-nut: #9aa1ab;
+  --color-fb-string: #8a919b;
+  --color-fb-string-muted: #3a3f46;
+  --color-fb-pluck: #3ddc97;
+  --color-finger-index: #4cc9f0;
+  --color-finger-middle: #3ddc97;
+  --color-finger-ring: #ffb020;
+  --color-finger-pinky: #c792ea;
+  --color-finger-text: #0b0c0e;
+  --color-finger-outline: #0b0c0e;
+
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 7px;
+  --radius-2xl: 9px;
+
+  --heading-transform: uppercase;
+  --heading-tracking: 0.04em;
+  --heading-weight: 700;
+  --card-border-width: 1px;
+  --card-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --panel-border-width: 1px;
+  --panel-shadow: none;
+  --finger-outline-width: 2px;
+
+  color-scheme: dark;
+}
+
+/* Lit controls glow like console LEDs. */
+html[data-theme="desk"] .bg-accent,
+html[data-theme="desk"] [aria-pressed="true"].border-accent {
+  box-shadow: 0 0 12px -2px rgb(61 220 151 / 0.45);
+}
+
 /* Poster controls get a heavier outline than the hairlines of the light theme. */
 html[data-theme="poster"] .border {
   border-width: 2px;

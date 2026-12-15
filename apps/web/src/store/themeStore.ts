@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type ThemeId = "luthier" | "poster";
+export type ThemeId = "luthier" | "poster" | "desk";
 
 export const THEMES: { id: ThemeId; name: string; tagline: string }[] = [
   { id: "luthier", name: "Luthier's Bench", tagline: "A workbench for learning chords" },
   { id: "poster", name: "Gig Poster", tagline: "Live tonight · one night only" },
+  { id: "desk", name: "Mixing Desk", tagline: "Channel 01 · chord studio" },
 ];
 
 interface ThemeState {
