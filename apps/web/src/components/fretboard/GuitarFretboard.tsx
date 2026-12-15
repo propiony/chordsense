@@ -25,24 +25,27 @@ const STRING_NOTES = ["E", "A", "D", "G", "B", "e"];
 
 const NUMBER_OF_FRETS = 5;
 
-// Horizontal layout: strings run left → right, low E on top, nut on the left.
+// Horizontal, mirrored layout: nut and string names on the right, frets 1→5 running right to left, low E on top.
 const VIEW_WIDTH = 900;
 const VIEW_HEIGHT = 340;
-const NUT_X = 110;
+const NUT_X = VIEW_WIDTH - 110; // nut on the right, frets run right → left
 const FRET_SPACING = 150;
-const BOARD_END_X = NUT_X + NUMBER_OF_FRETS * FRET_SPACING;
+const BOARD_END_X = NUT_X - NUMBER_OF_FRETS * FRET_SPACING;
 const FIRST_STRING_Y = 50;
 const STRING_SPACING = 46;
 const BOARD_TOP = FIRST_STRING_Y - 20;
 const BOARD_BOTTOM = FIRST_STRING_Y + 5 * STRING_SPACING + 20;
-const LABEL_X = 30;
-const STATUS_X = 72;
+const LABEL_X = VIEW_WIDTH - 30;
+const STATUS_X = VIEW_WIDTH - 72;
 const INLAY_FRETS = [3, 5];
 
 const stringY = (stringIndex: number) =>
   FIRST_STRING_Y + stringIndex * STRING_SPACING;
 
-const fretCenterX = (fret: number) => NUT_X + (fret - 0.5) * FRET_SPACING;
+/** x of a fret wire: 0 is the nut, higher frets are further left. */
+const fretX = (fret: number) => NUT_X - fret * FRET_SPACING;
+
+const fretCenterX = (fret: number) => fretX(fret - 0.5);
 
 const FINGER_STYLES: Record<
   Finger,
@@ -264,7 +267,7 @@ export default function GuitarFretboard() {
           </h2>
           <p className="mt-1 text-sm text-gray-400">
             Select a finger and click a fret to place it. Use
-            {" "}<span className="text-gray-300">O / X</span> left of the
+            {" "}<span className="text-gray-300">O / X</span> right of the
             nut to play a string open or mute it.
           </p>
         </div>
@@ -362,9 +365,9 @@ export default function GuitarFretboard() {
         >
           {/* Fretboard background */}
           <rect
-            x={NUT_X}
+            x={BOARD_END_X}
             y={BOARD_TOP}
-            width={BOARD_END_X - NUT_X}
+            width={NUT_X - BOARD_END_X}
             height={BOARD_BOTTOM - BOARD_TOP}
             rx="5"
             className="fill-[#292D36]"
@@ -385,7 +388,7 @@ export default function GuitarFretboard() {
           {Array.from(
             { length: NUMBER_OF_FRETS + 1 },
             (_, index) => {
-              const x = NUT_X + index * FRET_SPACING;
+              const x = fretX(index);
 
               return (
                 <line
@@ -461,7 +464,7 @@ export default function GuitarFretboard() {
             );
           })}
 
-          {/* Open / muted toggles left of the nut */}
+          {/* Open / muted toggles beside the nut */}
           {STRINGS.map((string, index) => {
             const y = stringY(index);
             const fret = soundingFrets[index];
@@ -517,7 +520,7 @@ export default function GuitarFretboard() {
                 return (
                   <rect
                     key={`${string}-${fret}`}
-                    x={NUT_X + fretIndex * FRET_SPACING}
+                    x={fretX(fretIndex + 1)}
                     y={stringY(stringIndex) - STRING_SPACING / 2}
                     width={FRET_SPACING}
                     height={STRING_SPACING}
@@ -590,7 +593,7 @@ export default function GuitarFretboard() {
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 px-1">
         <p className="text-xs text-gray-500">
-          Low E on top · high e at the bottom · nut on the left
+          Low E on top · high e at the bottom · nut on the right
         </p>
 
         <p className="text-xs text-gray-400">
