@@ -8,6 +8,13 @@ import {
   type StrumDirection,
   type StrumNote,
 } from "../../lib/audio/strumEngine";
+import {
+  CHORD_LIBRARY,
+  chordToBoard,
+  shapeToFrets,
+  type ChordGroup,
+  type ChordShape,
+} from "../../lib/music/chordLibrary";
 import ChordDisplay from "./ChordDisplay";
 import StrumPatternBuilder from "./StrumPatternBuilder";
 
@@ -59,6 +66,27 @@ const FINGER_STYLES: Record<
 };
 
 const FINGERS: Finger[] = ["index", "middle", "ring", "pinky"];
+
+const CHORD_GROUPS: ChordGroup[] = ["Major", "Minor", "7th"];
+
+/** One finger pressing two or more strings on the same fret is a barre. */
+function findBarres(positions: FingerPosition[]) {
+  const groups = new Map<string, { finger: Finger; fret: number; indexes: number[] }>();
+  positions.forEach((position) => {
+    const key = `${position.finger}-${position.fret}`;
+    const group = groups.get(key) ?? { finger: position.finger, fret: position.fret, indexes: [] };
+    group.indexes.push(STRINGS.indexOf(position.string));
+    groups.set(key, group);
+  });
+  return [...groups.values()]
+    .filter((group) => group.indexes.length > 1)
+    .map(({ finger, fret, indexes }) => ({
+      finger,
+      fret,
+      from: Math.min(...indexes),
+      to: Math.max(...indexes),
+    }));
+}
 
 interface StrumAnimation {
   id: number;
@@ -212,6 +240,17 @@ export default function GuitarFretboard() {
     );
   };
 
+  const loadChord = (chord: ChordShape) => {
+    const board = chordToBoard(chord);
+    setPositions(board.positions);
+    setMutedStrings(board.mutedStrings);
+  };
+
+  /** Library chord whose sounding notes match the board, if any. */
+  const activeChord = CHORD_LIBRARY.find((chord) =>
+    shapeToFrets(chord.shape).every((fret, index) => fret === soundingFrets[index])
+  );
+
   const clearBoard = () => {
     setPositions([]);
     setMutedStrings([]);
@@ -239,6 +278,41 @@ export default function GuitarFretboard() {
         >
           Clear board
         </button>
+      </div>
+
+      {/* Chord library */}
+      <div className="mb-6 rounded-xl border border-[#303541] bg-[#191C23] p-4">
+        <p className="mb-3 text-xs font-medium tracking-wider text-gray-500 uppercase">
+          Chord library · click a chord, then strum or play the pattern
+        </p>
+
+        <div className="flex flex-col gap-2">
+          {CHORD_GROUPS.map((group) => (
+            <div key={group} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-14 shrink-0 text-xs text-gray-500">{group}</span>
+              {CHORD_LIBRARY.filter((chord) => chord.group === group).map((chord) => {
+                const isActive = activeChord === chord;
+
+                return (
+                  <button
+                    key={chord.name}
+                    onClick={() => loadChord(chord)}
+                    aria-pressed={isActive}
+                    title={`${chord.name} · ${chord.shape}`}
+                    data-testid={`chord-${chord.name}`}
+                    className={`min-w-12 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${
+                      isActive
+                        ? "border-orange-400 bg-orange-500/15 text-orange-300"
+                        : "border-[#414653] bg-[#292D36] text-gray-300 hover:border-gray-500 hover:text-gray-100"
+                    }`}
+                  >
+                    {chord.name}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Finger selector */}
@@ -447,6 +521,20 @@ export default function GuitarFretboard() {
               }
             )
           )}
+
+          {/* Barres: one finger flat across several strings */}
+          {findBarres(positions).map((barre) => (
+            <rect
+              key={`barre-${barre.finger}-${barre.fret}`}
+              x={fretCenterX(barre.fret) - 11}
+              y={stringY(barre.from) - 11}
+              width={22}
+              height={stringY(barre.to) - stringY(barre.from) + 22}
+              rx={11}
+              className={`${FINGER_STYLES[barre.finger].marker} pointer-events-none`}
+              opacity={0.45}
+            />
+          ))}
 
           {/* Finger markers */}
           {positions.map((position) => {
