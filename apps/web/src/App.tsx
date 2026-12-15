@@ -1,53 +1,45 @@
-
-import { Guitar, Music2, Sparkles } from "lucide-react";
+import { useEffect } from "react";
 import GuitarFretboard from "./components/fretboard/GuitarFretboard";
 import SongPanel from "./components/songs/SongPanel";
+import ThemeSwitcher from "./components/ThemeSwitcher";
+import { applyTheme, THEMES, useTheme } from "./store/themeStore";
 
 function App() {
+  const theme = useTheme((state) => state.theme);
+  const tagline = THEMES.find((option) => option.id === theme)?.tagline;
+
+  useEffect(() => applyTheme(theme), [theme]);
+
   return (
-    <div className="min-h-screen bg-[#111318] text-gray-100">
+    <div className="min-h-screen bg-page text-ink">
 
       {/* Top navigation */}
-      <header className="border-b border-[#292D36] bg-[#191C23]">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-4">
-
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-orange-500/10 p-2">
-              <Guitar className="h-6 w-6 text-orange-400" />
-            </div>
-
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">
-                FretSense
-              </h1>
-              <p className="text-xs text-gray-500">
-                See it. Understand it. Play it.
-              </p>
-            </div>
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-5">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="ui-heading text-4xl leading-none text-ink">
+              Chord<span className="text-accent">Sense</span>
+            </h1>
+            <p className="text-sm text-muted">{tagline}</p>
           </div>
 
-          <div className="hidden items-center gap-2 text-sm text-gray-400 sm:flex">
-            <Sparkles className="h-4 w-4 text-orange-400" />
-            Your AI Guitar Learning Studio
-          </div>
-
+          <ThemeSwitcher />
         </div>
       </header>
 
       {/* Main content */}
-      <main className="mx-auto max-w-[1600px] px-6 py-10">
+      <main className="mx-auto max-w-[1600px] px-6 py-8">
 
         <div className="mb-8">
-          <div className="mb-2 flex items-center gap-2 text-sm text-orange-400">
-            <Music2 className="h-4 w-4" />
+          <p className="mb-1 text-xs font-semibold tracking-widest text-accent uppercase">
             Chord Studio
-          </div>
+          </p>
 
-          <h2 className="text-3xl font-bold tracking-tight">
+          <h2 className="ui-heading text-3xl text-ink">
             Explore the fretboard
           </h2>
 
-          <p className="mt-2 max-w-2xl text-gray-400">
+          <p className="mt-2 max-w-2xl text-muted">
             Experiment with finger positions and start
             understanding how guitar chords are constructed.
           </p>

@@ -1,17 +1,170 @@
-
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, sans-serif;
-  color: #F3F4F6;
-  background: #111318;
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource/anton";
+@import "@fontsource/space-mono/400.css";
+@import "@fontsource/space-mono/700.css";
 
-  --color-background: #111318;
-  --color-sidebar: #191C23;
-  --color-card: #20242D;
-  --color-accent: #FF8A35;
-  --color-secondary: #45C6D8;
-  --color-muted: #9CA3AF;
+/*
+ * Themes. Components only use the semantic tokens below (bg-card, text-muted,
+ * border-edge, fill-fb-wood …). Each theme sets their values on <html data-theme>.
+ * The defaults here are the Luthier's Bench theme.
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-display: "Fraunces Variable", Georgia, serif;
+
+  /* Surfaces */
+  --color-page: #f5f0e6;
+  --color-card: #fffdf8;
+  --color-panel: #faf6ee;
+  --color-control: #f1e9da;
+  --color-control-hover: #e9dfcc;
+
+  /* Borders: line = quiet dividers, edge = controls, edge-strong = hover */
+  --color-line: #e3d9c8;
+  --color-edge: #d3c6b0;
+  --color-edge-strong: #a8957a;
+
+  /* Text, strongest to faintest */
+  --color-ink: #2a211b;
+  --color-ink-soft: #4a3d32;
+  --color-muted: #5f5145;
+  --color-subtle: #6f6052;
+  --color-faint: #8a7a68;
+
+  /* Accent (primary actions, the held chord, down strokes) */
+  --color-accent: #9a5b1e;
+  --color-accent-hover: #84491a;
+  --color-accent-strong: #7a4512;
+  --color-on-accent: #fffdf8;
+  /* Second accent (up strokes, links) */
+  --color-accent-2: #2f5d62;
+
+  --color-danger: #b0442f;
+  --color-success: #3f7a3a;
+
+  /* Fretboard */
+  --color-fb-wood: #3d261a;
+  --color-fb-inlay: #f4eee2;
+  --color-fb-fret: #cfc8bb;
+  --color-fb-nut: #efe7d6;
+  --color-fb-string: #e2d6bd;
+  --color-fb-string-muted: #7a6656;
+  --color-fb-pluck: #e9b26a;
+
+  /* Finger markers */
+  --color-finger-index: #2f7f86;
+  --color-finger-middle: #5f7d2e;
+  --color-finger-ring: #b3651f;
+  --color-finger-pinky: #8a4a7a;
+  --color-finger-text: #fffdf8;
+  --color-finger-outline: #fffdf8;
+}
+
+html {
+  /* Values that are not colours or fonts, so they live outside @theme. */
+  --heading-transform: none;
+  --heading-tracking: -0.01em;
+  --heading-weight: 600;
+  --card-border-width: 1px;
+  --card-shadow: 0 1px 2px rgb(60 40 20 / 0.06), 0 8px 24px -12px rgb(60 40 20 / 0.12);
+  --panel-border-width: 1px;
+  --panel-shadow: none;
+  --finger-outline-width: 2.5px;
+
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-page);
+  color-scheme: light;
+}
+
+/* Gig Poster: cream paper, black ink, hard edges, bold condensed headings. */
+html[data-theme="poster"] {
+  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-display: "Anton", Impact, sans-serif;
+
+  --color-page: #f2e8d5;
+  --color-card: #fbf6ea;
+  --color-panel: #f7efdf;
+  --color-control: #fbf6ea;
+  --color-control-hover: #efe3c9;
+  --color-line: #141414;
+  --color-edge: #141414;
+  --color-edge-strong: #141414;
+  --color-ink: #141414;
+  --color-ink-soft: #1f1d1a;
+  --color-muted: #3d3830;
+  --color-subtle: #514a3f;
+  --color-faint: #6b6356;
+  --color-accent: #d21d55;
+  --color-accent-hover: #b8174a;
+  --color-accent-strong: #a3123f;
+  --color-on-accent: #fbf6ea;
+  --color-accent-2: #2346c8;
+  --color-danger: #b3261e;
+  --color-success: #1d7a3e;
+  --color-fb-wood: #2346c8;
+  --color-fb-inlay: #f2e8d5;
+  --color-fb-fret: #f2e8d5;
+  --color-fb-nut: #141414;
+  --color-fb-string: #f2e8d5;
+  --color-fb-string-muted: #8496dd;
+  --color-fb-pluck: #ffd23f;
+  --color-finger-index: #ffd23f;
+  --color-finger-middle: #3ddc97;
+  --color-finger-ring: #ff5c8a;
+  --color-finger-pinky: #ff9f43;
+  --color-finger-text: #141414;
+  --color-finger-outline: #141414;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+
+  --heading-transform: uppercase;
+  --heading-tracking: 0.02em;
+  --heading-weight: 400;
+  --card-border-width: 3px;
+  --card-shadow: 6px 6px 0 #141414;
+  --panel-border-width: 2px;
+  --panel-shadow: 4px 4px 0 #141414;
+  --finger-outline-width: 3px;
+}
+
+/* Poster controls get a heavier outline than the hairlines of the light theme. */
+html[data-theme="poster"] .border {
+  border-width: 2px;
+}
+
+@layer components {
+  /* Top-level cards: the fretboard and the song panel. */
+  .ui-card {
+    border: var(--card-border-width) solid var(--color-line);
+    background: var(--color-card);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* Boxes inside a card. */
+  .ui-panel {
+    border: var(--panel-border-width) solid var(--color-line);
+    background: var(--color-panel);
+    box-shadow: var(--panel-shadow);
+  }
+
+  .ui-heading {
+    font-family: var(--font-display);
+    font-weight: var(--heading-weight);
+    letter-spacing: var(--heading-tracking);
+    text-transform: var(--heading-transform);
+  }
 }
 
 * {
@@ -24,9 +177,14 @@ body {
   min-height: 100vh;
 }
 
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 /* Vibrating guitar string after a strum/pluck */
 @keyframes string-vibrate {
-  0% { transform: translateY(0); stroke: #FB923C; }
+  0% { transform: translateY(0); stroke: var(--color-fb-pluck); }
   8% { transform: translateY(2.2px); }
   16% { transform: translateY(-2px); }
   24% { transform: translateY(1.7px); }
@@ -35,7 +193,7 @@ body {
   56% { transform: translateY(-0.8px); }
   70% { transform: translateY(0.5px); }
   85% { transform: translateY(-0.25px); }
-  100% { transform: translateY(0); stroke: #D1D5DB; }
+  100% { transform: translateY(0); stroke: var(--color-fb-string); }
 }
 
 .string-vibrate {

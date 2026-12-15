@@ -145,13 +145,13 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
   const canPlay = notes.length > 0 || isPlaying;
 
   return (
-    <div className="rounded-xl border border-[#303541] bg-[#191C23] p-5">
+    <div className="ui-panel rounded-xl p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium tracking-wider text-gray-500 uppercase">
+          <p className="text-xs font-medium tracking-wider text-subtle uppercase">
             Strumming pattern
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-subtle">
             Click a step to cycle down · up · rest. Loops {steps} steps of the chord your fingers hold.
           </p>
         </div>
@@ -162,8 +162,8 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           aria-pressed={isPlaying}
           className={`flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
             isPlaying
-              ? "border border-orange-400 bg-[#292D36] text-orange-400 hover:bg-[#2f343e]"
-              : "bg-orange-500 text-[#111318] hover:bg-orange-400"
+              ? "border border-accent bg-control text-accent hover:bg-control-hover"
+              : "bg-accent text-on-accent hover:bg-accent-hover"
           }`}
         >
           {isPlaying ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -180,10 +180,10 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           return (
             <div key={bar}>
               <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium tracking-wider text-gray-500 uppercase">
+                <span className="text-[11px] font-medium tracking-wider text-subtle uppercase">
                   Bar {bar + 1}
                   {isBar2 && (
-                    <span className="ml-2 font-normal tracking-normal normal-case text-gray-600">
+                    <span className="ml-2 font-normal tracking-normal normal-case text-faint">
                       {bar2Empty ? "empty: only bar 1 loops" : "looping both bars (16 steps)"}
                     </span>
                   )}
@@ -193,14 +193,14 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
                   <span className="flex gap-1.5">
                     <button
                       onClick={() => setBar2(pattern.slice(0, BAR_STEPS))}
-                      className="flex cursor-pointer items-center gap-1 rounded-md border border-[#414653] px-2 py-0.5 text-[11px] text-gray-400 transition hover:border-gray-500 hover:text-gray-200"
+                      className="flex cursor-pointer items-center gap-1 rounded-md border border-edge px-2 py-0.5 text-[11px] text-muted transition hover:border-edge-strong hover:text-ink"
                     >
                       <Copy className="h-3 w-3" /> Copy bar 1
                     </button>
                     <button
                       onClick={() => setBar2(EMPTY_BAR)}
                       disabled={bar2Empty}
-                      className="flex cursor-pointer items-center gap-1 rounded-md border border-[#414653] px-2 py-0.5 text-[11px] text-gray-400 transition hover:border-gray-500 hover:text-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex cursor-pointer items-center gap-1 rounded-md border border-edge px-2 py-0.5 text-[11px] text-muted transition hover:border-edge-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Eraser className="h-3 w-3" /> Clear
                     </button>
@@ -226,22 +226,22 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
                       data-testid={`step-${index}`}
                       className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border py-2 transition ${
                         isCurrent
-                          ? "border-orange-400 bg-orange-500/15"
-                          : "border-[#303541] bg-[#20242D] hover:border-gray-500"
+                          ? "border-accent bg-accent/15"
+                          : "border-line bg-card hover:border-edge-strong"
                       }`}
                     >
                       <Icon
                         className={`h-5 w-5 ${
                           stroke === "rest"
-                            ? "text-gray-600"
+                            ? "text-faint"
                             : stroke === "down"
-                              ? "text-orange-400"
-                              : "text-cyan-400"
+                              ? "text-accent"
+                              : "text-accent-2"
                         }`}
                       />
                       <span
                         className={`text-xs ${
-                          offset % 2 === 0 ? "font-semibold text-gray-300" : "text-gray-500"
+                          offset % 2 === 0 ? "font-semibold text-ink-soft" : "text-subtle"
                         }`}
                       >
                         {STEP_LABELS[offset]}
@@ -265,8 +265,8 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
               aria-pressed={activePreset === preset}
               className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition ${
                 activePreset === preset
-                  ? "border-orange-400 text-orange-400"
-                  : "border-[#414653] text-gray-400 hover:border-gray-500 hover:text-gray-200"
+                  ? "border-accent text-accent"
+                  : "border-edge text-muted hover:border-edge-strong hover:text-ink"
               }`}
             >
               {preset.name}
@@ -274,7 +274,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           ))}
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-gray-400">
+        <label className="flex items-center gap-2 text-xs text-muted">
           Tempo
           <input
             type="range"
@@ -282,9 +282,9 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
             max={160}
             value={bpm}
             onChange={(event) => setBpm(Number(event.target.value))}
-            className="w-28 accent-orange-500"
+            className="w-28 accent-accent"
           />
-          <span className="w-14 font-mono text-gray-300">{bpm} BPM</span>
+          <span className="w-14 font-mono text-ink-soft">{bpm} BPM</span>
         </label>
       </div>
     </div>
