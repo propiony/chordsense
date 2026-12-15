@@ -3,8 +3,10 @@ Interactive guitar fretboard with chord detection, strumming, a strumming-patter
 
 **Live:** https://propiony.github.io/chordsense/
 
-The live site has everything except song search, which only runs on your own computer
-(see below). Every push to `main` redeploys it through GitHub Actions
+The live site has everything except Ultimate Guitar search, which only runs on your own
+computer (see below). There, the song panel's **Paste a sheet** mode takes chords and lyrics
+copied from anywhere (chords above the lyrics, ChordPro `[G]inline` chords or `[Chorus]`
+headings) and makes every chord clickable. It all runs in the browser. Every push to `main` redeploys it through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).
 
 ## Run it
