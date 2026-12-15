@@ -24,7 +24,6 @@ type SearchView =
 
 type Mode = "search" | "paste";
 
-const RUN_LOCALLY_URL = "https://github.com/propiony/chordsense#run-it";
 const PASTE_STORAGE_KEY = "chordsense-pasted-sheet";
 
 /** Library or custom fingering if there is one, otherwise a generated shape. */
@@ -82,15 +81,6 @@ export default function SongPanel() {
           </ModeButton>
         </div>
 
-        {!SONG_SEARCH_ENABLED && (
-          <p className="mt-2 text-xs text-subtle" data-testid="search-locked-note">
-            Searching Ultimate Guitar only works when you{" "}
-            <a href={RUN_LOCALLY_URL} target="_blank" rel="noreferrer" className="text-accent-2 hover:underline">
-              run ChordSense on your computer
-            </a>
-            . Here, paste a sheet you&apos;ve copied instead.
-          </p>
-        )}
       </div>
 
       {/* Both stay mounted so switching back keeps your results or your paste. */}
