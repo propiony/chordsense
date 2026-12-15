@@ -26,16 +26,16 @@ body {
 
 /* Vibrating guitar string after a strum/pluck */
 @keyframes string-vibrate {
-  0% { transform: translateX(0); stroke: #FB923C; }
-  8% { transform: translateX(2.2px); }
-  16% { transform: translateX(-2px); }
-  24% { transform: translateX(1.7px); }
-  32% { transform: translateX(-1.5px); }
-  44% { transform: translateX(1.1px); }
-  56% { transform: translateX(-0.8px); }
-  70% { transform: translateX(0.5px); }
-  85% { transform: translateX(-0.25px); }
-  100% { transform: translateX(0); stroke: #D1D5DB; }
+  0% { transform: translateY(0); stroke: #FB923C; }
+  8% { transform: translateY(2.2px); }
+  16% { transform: translateY(-2px); }
+  24% { transform: translateY(1.7px); }
+  32% { transform: translateY(-1.5px); }
+  44% { transform: translateY(1.1px); }
+  56% { transform: translateY(-0.8px); }
+  70% { transform: translateY(0.5px); }
+  85% { transform: translateY(-0.25px); }
+  100% { transform: translateY(0); stroke: #D1D5DB; }
 }
 
 .string-vibrate {

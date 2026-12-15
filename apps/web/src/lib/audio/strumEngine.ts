@@ -81,11 +81,23 @@ class StrumEngine {
     if (ctx.state === "suspended") await ctx.resume();
   }
 
+  /** Current audio clock time in seconds (starts the audio context if needed). */
+  now(): number {
+    return this.ensureContext().currentTime;
+  }
+
   /**
    * Strum the given notes. Returns the delay (seconds) applied to each string,
    * keyed by string index, so the UI can animate in sync.
+   *
+   * `when` schedules the strum on the audio clock (see `now()`), which keeps
+   * strumming patterns in time; `accent` scales the loudness (1 = normal).
    */
-  strum(notes: StrumNote[], direction: StrumDirection): Map<number, number> {
+  strum(
+    notes: StrumNote[],
+    direction: StrumDirection,
+    { when, accent = 1 }: { when?: number; accent?: number } = {}
+  ): Map<number, number> {
     const ctx = this.ensureContext();
     if (ctx.state === "suspended") void ctx.resume();
 
@@ -94,9 +106,9 @@ class StrumEngine {
     );
 
     const delays = new Map<number, number>();
-    const start = ctx.currentTime + 0.01;
+    const start = Math.max(when ?? 0, ctx.currentTime + 0.01);
     // Up strums are usually lighter and catch the treble strings hardest.
-    const baseVelocity = direction === "down" ? 0.9 : 0.7;
+    const baseVelocity = (direction === "down" ? 0.9 : 0.7) * accent;
 
     ordered.forEach((note, order) => {
       const delay = order * STRUM_SPREAD * (0.85 + Math.random() * 0.3);

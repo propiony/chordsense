@@ -6,6 +6,10 @@ interface ChordDisplayProps {
   tab: (number | null)[];
 }
 
+/** Keep long symbols such as "Em7add11" or "Cmaj7/E" on one line. */
+const symbolSize = (symbol: string) =>
+  symbol.length <= 4 ? "text-5xl" : symbol.length <= 6 ? "text-4xl" : "text-3xl";
+
 export default function ChordDisplay({ analysis, tab }: ChordDisplayProps) {
   const { best, alternatives, fallback, noteNames, bass } = analysis;
   const hasNotes = noteNames.length > 0;
@@ -21,7 +25,9 @@ export default function ChordDisplay({ analysis, tab }: ChordDisplayProps) {
 
       <p
         className={`mt-2 truncate font-bold tracking-tight ${
-          best ? "text-5xl text-orange-400" : "text-2xl text-gray-300"
+          best
+            ? `${symbolSize(best.symbol)} text-orange-400`
+            : "text-2xl text-gray-300"
         }`}
         data-testid="chord-symbol"
       >
