@@ -279,7 +279,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           <input
             type="range"
             min={50}
-            max={160}
+            max={200}
             value={bpm}
             onChange={(event) => setBpm(Number(event.target.value))}
             className="w-28 accent-accent"
