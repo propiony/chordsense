@@ -47,26 +47,11 @@ const fretX = (fret: number) => NUT_X - fret * FRET_SPACING;
 
 const fretCenterX = (fret: number) => fretX(fret - 0.5);
 
-const FINGER_STYLES: Record<
-  Finger,
-  { button: string; marker: string }
-> = {
-  index: {
-    button: "border-cyan-400 text-cyan-400",
-    marker: "fill-[#45C6D8]",
-  },
-  middle: {
-    button: "border-green-400 text-green-400",
-    marker: "fill-[#4ADE80]",
-  },
-  ring: {
-    button: "border-orange-400 text-orange-400",
-    marker: "fill-[#FF8A35]",
-  },
-  pinky: {
-    button: "border-purple-400 text-purple-400",
-    marker: "fill-[#A78BFA]",
-  },
+const FINGER_STYLES: Record<Finger, { dot: string; marker: string }> = {
+  index: { dot: "bg-finger-index", marker: "fill-finger-index" },
+  middle: { dot: "bg-finger-middle", marker: "fill-finger-middle" },
+  ring: { dot: "bg-finger-ring", marker: "fill-finger-ring" },
+  pinky: { dot: "bg-finger-pinky", marker: "fill-finger-pinky" },
 };
 
 const FINGERS: Finger[] = ["index", "middle", "ring", "pinky"];
@@ -257,32 +242,32 @@ export default function GuitarFretboard() {
 
 
   return (
-    <section className="@container w-full rounded-2xl border border-[#303541] bg-[#20242D] p-5 md:p-7">
+    <section className="@container ui-card w-full rounded-2xl p-5 md:p-7">
 
       {/* Header */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-xl font-semibold text-gray-100">
+          <h2 className="ui-heading text-2xl text-ink">
             Interactive Fretboard
           </h2>
-          <p className="mt-1 text-sm text-gray-400">
+          <p className="mt-1 text-sm text-muted">
             Select a finger and click a fret to place it. Use
-            {" "}<span className="text-gray-300">O / X</span> right of the
+            {" "}<span className="text-ink-soft">O / X</span> right of the
             nut to play a string open or mute it.
           </p>
         </div>
 
         <button
           onClick={clearBoard}
-          className="cursor-pointer rounded-lg border border-[#414653] bg-[#292D36] px-4 py-2 text-sm text-gray-300 transition hover:border-orange-400 hover:text-orange-400"
+          className="cursor-pointer rounded-lg border border-edge bg-control px-4 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent"
         >
           Clear board
         </button>
       </div>
 
       {/* Chord library */}
-      <div className="mb-6 rounded-xl border border-[#303541] bg-[#191C23] p-4">
-        <p className="mb-3 text-xs font-medium tracking-wider text-gray-500 uppercase">
+      <div className="mb-6 ui-panel rounded-xl p-4">
+        <p className="mb-3 text-xs font-medium tracking-wider text-subtle uppercase">
           Chord library · click a chord, then strum or play the pattern
         </p>
 
@@ -291,7 +276,7 @@ export default function GuitarFretboard() {
         <div className="flex flex-col gap-2">
           {CHORD_GROUPS.filter((group) => library.some((chord) => chord.group === group)).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-14 shrink-0 text-xs text-gray-500">{group}</span>
+              <span className="w-14 shrink-0 text-xs text-subtle">{group}</span>
               {library.filter((chord) => chord.group === group).map((chord) => {
                 const isActive = activeChord === chord;
                 const isCustom = group === "Custom";
@@ -305,8 +290,8 @@ export default function GuitarFretboard() {
                       data-testid={`chord-${chord.name}`}
                       className={`min-w-12 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${
                         isActive
-                          ? "border-orange-400 bg-orange-500/15 text-orange-300"
-                          : "border-[#414653] bg-[#292D36] text-gray-300 hover:border-gray-500 hover:text-gray-100"
+                          ? "border-accent bg-accent/15 text-accent-strong"
+                          : "border-edge bg-control text-ink-soft hover:border-edge-strong hover:text-ink"
                       }`}
                     >
                       {chord.name}
@@ -316,7 +301,7 @@ export default function GuitarFretboard() {
                         onClick={() => removeCustom(chord.name)}
                         aria-label={`Remove ${chord.name} from custom chords`}
                         title="Remove"
-                        className="absolute -top-1.5 -right-1.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-[#414653] bg-[#191C23] text-gray-400 hover:border-red-400 hover:text-red-400"
+                        className="absolute -top-1.5 -right-1.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-edge bg-panel text-muted hover:border-danger hover:text-danger"
                       >
                         <X className="h-2.5 w-2.5" />
                       </button>
@@ -339,16 +324,13 @@ export default function GuitarFretboard() {
               key={finger}
               onClick={() => setSelectedFinger(finger)}
               aria-pressed={isSelected}
-              className={`
-                cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium
-                capitalize transition-all duration-200
-                ${
-                  isSelected
-                    ? `${FINGER_STYLES[finger].button} bg-[#292D36]`
-                    : "border-[#414653] text-gray-400 hover:border-gray-500 hover:text-gray-200"
-                }
-              `}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium capitalize transition-all duration-200 ${
+                isSelected
+                  ? "border-accent bg-control text-ink"
+                  : "border-edge text-muted hover:border-edge-strong hover:text-ink"
+              }`}
             >
+              <span className={`h-3 w-3 rounded-full ${FINGER_STYLES[finger].dot}`} aria-hidden="true" />
               {finger}
             </button>
           );
@@ -356,7 +338,7 @@ export default function GuitarFretboard() {
       </div>
 
       {/* Fretboard */}
-      <div className="w-full overflow-x-auto rounded-xl bg-[#191C23] p-2 sm:p-4">
+      <div className="ui-panel w-full overflow-x-auto rounded-xl p-2 sm:p-4">
         <svg
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
           className="mx-auto block w-full min-w-[640px]"
@@ -370,7 +352,7 @@ export default function GuitarFretboard() {
             width={NUT_X - BOARD_END_X}
             height={BOARD_BOTTOM - BOARD_TOP}
             rx="5"
-            className="fill-[#292D36]"
+            className="fill-fb-wood"
           />
 
           {/* Position inlays */}
@@ -380,7 +362,7 @@ export default function GuitarFretboard() {
               cx={fretCenterX(fret)}
               cy={(stringY(2) + stringY(3)) / 2}
               r="7"
-              className="fill-[#3A3F4B]"
+              className="fill-fb-inlay"
             />
           ))}
 
@@ -399,8 +381,8 @@ export default function GuitarFretboard() {
                   y2={BOARD_BOTTOM}
                   className={
                     index === 0
-                      ? "stroke-gray-200"
-                      : "stroke-gray-500"
+                      ? "stroke-fb-nut"
+                      : "stroke-fb-fret"
                   }
                   strokeWidth={index === 0 ? 7 : 2}
                 />
@@ -415,7 +397,7 @@ export default function GuitarFretboard() {
               x={fretCenterX(index + 1)}
               y={BOARD_BOTTOM + 24}
               textAnchor="middle"
-              className="fill-gray-500 text-xs"
+              className="fill-subtle font-mono text-xs"
             >
               {index + 1}
             </text>
@@ -436,7 +418,7 @@ export default function GuitarFretboard() {
                   y1={y}
                   x2={BOARD_END_X}
                   y2={y}
-                  className={`${isMuted ? "stroke-gray-600" : "stroke-gray-300"} ${
+                  className={`${isMuted ? "stroke-fb-string-muted" : "stroke-fb-string"} ${
                     isVibrating ? "string-vibrate" : ""
                   }`}
                   style={isVibrating ? { animationDelay: `${delay}s` } : undefined}
@@ -452,8 +434,8 @@ export default function GuitarFretboard() {
                   textAnchor="middle"
                   className={`text-sm font-medium ${
                     isMuted
-                      ? "fill-gray-600"
-                      : "cursor-pointer fill-gray-100 hover:fill-orange-400"
+                      ? "fill-faint"
+                      : "cursor-pointer fill-ink hover:fill-accent"
                   }`}
                   onClick={() => pluckString(index)}
                 >
@@ -492,7 +474,7 @@ export default function GuitarFretboard() {
                     cy={y}
                     r="8"
                     fill="none"
-                    className="stroke-gray-300"
+                    className="stroke-ink"
                     strokeWidth="2"
                   />
                 )}
@@ -501,7 +483,7 @@ export default function GuitarFretboard() {
                     x={STATUS_X}
                     y={y + 6}
                     textAnchor="middle"
-                    className="fill-red-400 text-lg font-bold"
+                    className="fill-danger text-lg font-bold"
                   >
                     ×
                   </text>
@@ -573,15 +555,15 @@ export default function GuitarFretboard() {
                   cx={x}
                   cy={y}
                   r="17"
-                  className={`${FINGER_STYLES[position.finger].marker} stroke-white`}
-                  strokeWidth="2"
+                  className={`${FINGER_STYLES[position.finger].marker} stroke-finger-outline`}
+                  style={{ strokeWidth: "var(--finger-outline-width)" }}
                 />
 
                 <text
                   x={x}
                   y={y + 5}
                   textAnchor="middle"
-                  className="fill-[#111318] text-sm font-bold"
+                  className="fill-finger-text text-sm font-bold"
                 >
                   {position.finger[0].toUpperCase()}
                 </text>
@@ -592,11 +574,11 @@ export default function GuitarFretboard() {
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 px-1">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-subtle">
           Low E on top · high e at the bottom · nut on the right
         </p>
 
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-muted">
           {positions.length} finger position(s)
         </p>
       </div>
@@ -605,15 +587,15 @@ export default function GuitarFretboard() {
       <div className="mt-5 grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-[250px_290px_minmax(0,1fr)]">
         <ChordDisplay analysis={analysis} tab={soundingFrets} />
 
-        <div className="rounded-xl border border-[#303541] bg-[#191C23] p-5">
-          <p className="mb-3 text-xs font-medium tracking-wider text-gray-500 uppercase">
+        <div className="ui-panel rounded-xl p-5">
+          <p className="mb-3 text-xs font-medium tracking-wider text-subtle uppercase">
             Strum
           </p>
 
           <button
             onClick={() => strum("down")}
             disabled={strumNotes.length === 0}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-3 text-base font-semibold text-[#111318] transition hover:bg-orange-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-base font-semibold text-on-accent transition hover:bg-accent-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowDown className="h-5 w-5" />
             Strum {analysis.best ? analysis.best.symbol : "chord"}
@@ -623,7 +605,7 @@ export default function GuitarFretboard() {
             <button
               onClick={() => strum("up")}
               disabled={strumNotes.length === 0}
-              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#414653] bg-[#292D36] px-3 py-2 text-sm text-gray-300 transition hover:border-orange-400 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-edge bg-control px-3 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowUp className="h-4 w-4" />
               Up strum
@@ -631,21 +613,21 @@ export default function GuitarFretboard() {
 
             <button
               onClick={muteAll}
-              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#414653] bg-[#292D36] px-3 py-2 text-sm text-gray-300 transition hover:border-orange-400 hover:text-orange-400"
+              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-edge bg-control px-3 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent"
             >
               <Hand className="h-4 w-4" />
               Mute
             </button>
           </div>
 
-          <p className="mt-3 text-xs leading-6 text-gray-500">
-            <kbd className="rounded bg-[#292D36] px-1.5 py-0.5 text-gray-300">Space</kbd>
+          <p className="mt-3 text-xs leading-6 text-subtle">
+            <kbd className="rounded bg-control px-1.5 py-0.5 text-ink-soft">Space</kbd>
             {" / "}
-            <kbd className="rounded bg-[#292D36] px-1.5 py-0.5 text-gray-300">↓</kbd>
+            <kbd className="rounded bg-control px-1.5 py-0.5 text-ink-soft">↓</kbd>
             {" down · "}
-            <kbd className="rounded bg-[#292D36] px-1.5 py-0.5 text-gray-300">↑</kbd>
+            <kbd className="rounded bg-control px-1.5 py-0.5 text-ink-soft">↑</kbd>
             {" up · "}
-            <kbd className="rounded bg-[#292D36] px-1.5 py-0.5 text-gray-300">M</kbd>
+            <kbd className="rounded bg-control px-1.5 py-0.5 text-ink-soft">M</kbd>
             {" mute. Click a string name to pluck it."}
           </p>
         </div>

@@ -60,39 +60,39 @@ export default function ChordLookup() {
           placeholder="Type a chord, e.g. Cadd9"
           autoComplete="off"
           spellCheck={false}
-          className="w-52 rounded-lg border border-[#414653] bg-[#20242D] px-3 py-1.5 font-mono text-sm text-gray-100 placeholder:font-sans placeholder:text-gray-600 focus:border-orange-400 focus:outline-none"
+          className="w-52 rounded-lg border border-edge bg-card px-3 py-1.5 font-mono text-sm text-ink placeholder:font-sans placeholder:text-faint focus:border-accent focus:outline-none"
         />
         <button
           type="submit"
           disabled={!input.trim()}
-          className="cursor-pointer rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-[#111318] transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+          className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
           Show on fretboard
         </button>
       </form>
 
       {result?.kind === "error" && (
-        <p className="text-sm text-red-300" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {result.message}
         </p>
       )}
 
       {result?.kind === "shown" && (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
-          <span className="text-gray-400">
-            <span className="font-semibold text-gray-200">{result.chord.name}</span>{" "}
-            <span className="font-mono text-gray-500">{result.chord.shape}</span>
+          <span className="text-muted">
+            <span className="font-semibold text-ink">{result.chord.name}</span>{" "}
+            <span className="font-mono text-subtle">{result.chord.shape}</span>
           </span>
 
           {isSaved ? (
-            <span className="flex items-center gap-1 text-xs text-green-400">
+            <span className="flex items-center gap-1 text-xs text-success">
               <Check className="h-3.5 w-3.5" />
               {result.source === "library" ? "Already in the chord library" : "In your custom chords"}
             </span>
           ) : (
             <button
               onClick={() => addCustom(result.chord)}
-              className="flex cursor-pointer items-center gap-1 rounded-md border border-[#414653] px-2 py-1 text-xs text-gray-300 transition hover:border-orange-400 hover:text-orange-400"
+              className="flex cursor-pointer items-center gap-1 rounded-md border border-edge px-2 py-1 text-xs text-ink-soft transition hover:border-accent hover:text-accent"
             >
               <Plus className="h-3.5 w-3.5" />
               Add to custom chords

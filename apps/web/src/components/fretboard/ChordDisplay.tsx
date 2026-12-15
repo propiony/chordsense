@@ -16,31 +16,31 @@ export default function ChordDisplay({ analysis, tab }: ChordDisplayProps) {
 
   return (
     <div
-      className="rounded-xl border border-[#303541] bg-[#191C23] p-5"
+      className="ui-panel rounded-xl p-5"
       aria-live="polite"
     >
-      <p className="text-xs font-medium tracking-wider text-gray-500 uppercase">
+      <p className="text-xs font-medium tracking-wider text-subtle uppercase">
         Chord held
       </p>
 
       <p
-        className={`mt-2 truncate font-bold tracking-tight ${
+        className={`ui-heading mt-2 truncate leading-tight ${
           best
-            ? `${symbolSize(best.symbol)} text-orange-400`
-            : "text-2xl text-gray-300"
+            ? `${symbolSize(best.symbol)} text-accent`
+            : "text-2xl text-ink-soft"
         }`}
         data-testid="chord-symbol"
       >
         {best?.symbol ?? (hasNotes ? fallback ?? "Unknown shape" : "—")}
       </p>
 
-      <p className="mt-1 min-h-5 text-sm text-gray-400">
+      <p className="mt-1 min-h-5 text-sm text-muted">
         {best?.fullName ?? (hasNotes ? (fallback ? "" : "No standard chord name") : "All strings muted")}
       </p>
 
       <dl className="mt-5 space-y-3 text-sm">
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-gray-500">Notes</dt>
+          <dt className="text-subtle">Notes</dt>
           <dd className="flex flex-wrap justify-end gap-1">
             {hasNotes
               ? noteNames.map((note) => (
@@ -48,33 +48,33 @@ export default function ChordDisplay({ analysis, tab }: ChordDisplayProps) {
                     key={note}
                     className={`rounded-md px-2 py-0.5 font-mono text-xs ${
                       note === best?.root
-                        ? "bg-orange-500/15 text-orange-300"
-                        : "bg-[#292D36] text-gray-300"
+                        ? "bg-accent/15 text-accent-strong"
+                        : "bg-control text-ink-soft"
                     }`}
                   >
                     {note}
                   </span>
                 ))
-              : <span className="text-gray-600">none</span>}
+              : <span className="text-faint">none</span>}
           </dd>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-gray-500">Bass</dt>
-          <dd className="font-mono text-gray-300">{bass ?? "—"}</dd>
+          <dt className="text-subtle">Bass</dt>
+          <dd className="font-mono text-ink-soft">{bass ?? "—"}</dd>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-gray-500">Shape</dt>
-          <dd className="font-mono tracking-widest text-gray-300">
+          <dt className="text-subtle">Shape</dt>
+          <dd className="font-mono tracking-widest text-ink-soft">
             {tab.map((fret) => (fret === null ? "x" : fret)).join("")}
           </dd>
         </div>
 
         {alternatives.length > 0 && (
           <div className="flex items-start justify-between gap-3">
-            <dt className="text-gray-500">Also</dt>
-            <dd className="text-right font-mono text-gray-400">
+            <dt className="text-subtle">Also</dt>
+            <dd className="text-right font-mono text-muted">
               {alternatives.map((alt) => alt.symbol).join(" · ")}
             </dd>
           </div>
