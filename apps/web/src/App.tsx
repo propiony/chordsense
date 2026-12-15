@@ -1,6 +1,7 @@
 
 import { Guitar, Music2, Sparkles } from "lucide-react";
 import GuitarFretboard from "./components/fretboard/GuitarFretboard";
+import SongPanel from "./components/songs/SongPanel";
 
 function App() {
   return (
@@ -8,7 +9,7 @@ function App() {
 
       {/* Top navigation */}
       <header className="border-b border-[#292D36] bg-[#191C23]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-4">
 
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-orange-500/10 p-2">
@@ -34,7 +35,7 @@ function App() {
       </header>
 
       {/* Main content */}
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-[1600px] px-6 py-10">
 
         <div className="mb-8">
           <div className="mb-2 flex items-center gap-2 text-sm text-orange-400">
@@ -52,7 +53,10 @@ function App() {
           </p>
         </div>
 
-        <GuitarFretboard />
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <GuitarFretboard />
+          <SongPanel />
+        </div>
 
       </main>
     </div>
