@@ -1,1 +1,23 @@
 # chordsense
+Interactive guitar fretboard with chord detection, strumming, a strumming-pattern builder, a chord library and a song-chord lookup.
+
+## Run it
+
+```bash
+pnpm install
+pnpm dev          # web app (http://localhost:5173) + song server (127.0.0.1:8787)
+```
+
+`pnpm dev:web` and `pnpm dev:server` start them separately; `pnpm test:server` runs the server tests.
+
+## Song chords (personal use only)
+
+Ultimate Guitar has no public developer API. The song panel works through a small
+local server (`apps/server`) that reads Ultimate Guitar's public pages when you search
+or open a song. It binds to 127.0.0.1, caches pages for an hour and sends at most one
+request every 1.5 s.
+
+Chord sheets and lyrics are copyrighted and licensed to Ultimate Guitar, so keep this
+to personal, local use: don't deploy the song server publicly or redistribute sheets.
+Ultimate Guitar may block automated requests or change its page layout; the panel then
+shows the error instead of results.

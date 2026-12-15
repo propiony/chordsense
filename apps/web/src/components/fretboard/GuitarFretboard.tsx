@@ -10,11 +10,10 @@ import {
 } from "../../lib/audio/strumEngine";
 import {
   CHORD_LIBRARY,
-  chordToBoard,
   shapeToFrets,
   type ChordGroup,
-  type ChordShape,
 } from "../../lib/music/chordLibrary";
+import { useBoardStore } from "../../store/boardStore";
 import ChordDisplay from "./ChordDisplay";
 import StrumPatternBuilder from "./StrumPatternBuilder";
 
@@ -103,11 +102,13 @@ export default function GuitarFretboard() {
   const [selectedFinger, setSelectedFinger] =
     useState<Finger>("index");
 
-  const [positions, setPositions] =
-    useState<FingerPosition[]>([]);
-
-  const [mutedStrings, setMutedStrings] =
-    useState<GuitarString[]>([]);
+  // Board state lives in a shared store so the song panel can load chords.
+  const positions = useBoardStore((state) => state.positions);
+  const mutedStrings = useBoardStore((state) => state.mutedStrings);
+  const setPositions = useBoardStore((state) => state.setPositions);
+  const setMutedStrings = useBoardStore((state) => state.setMutedStrings);
+  const loadChord = useBoardStore((state) => state.loadChord);
+  const clearBoard = useBoardStore((state) => state.clear);
 
   const [strumAnimation, setStrumAnimation] =
     useState<StrumAnimation>({ id: 0, delays: new Map() });
@@ -240,24 +241,14 @@ export default function GuitarFretboard() {
     );
   };
 
-  const loadChord = (chord: ChordShape) => {
-    const board = chordToBoard(chord);
-    setPositions(board.positions);
-    setMutedStrings(board.mutedStrings);
-  };
-
   /** Library chord whose sounding notes match the board, if any. */
   const activeChord = CHORD_LIBRARY.find((chord) =>
     shapeToFrets(chord.shape).every((fret, index) => fret === soundingFrets[index])
   );
 
-  const clearBoard = () => {
-    setPositions([]);
-    setMutedStrings([]);
-  };
 
   return (
-    <section className="w-full rounded-2xl border border-[#303541] bg-[#20242D] p-5 md:p-7">
+    <section className="@container w-full rounded-2xl border border-[#303541] bg-[#20242D] p-5 md:p-7">
 
       {/* Header */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -588,7 +579,7 @@ export default function GuitarFretboard() {
       </div>
 
       {/* Chord, single strum and strumming pattern */}
-      <div className="mt-5 grid gap-4 lg:grid-cols-[250px_290px_minmax(0,1fr)]">
+      <div className="mt-5 grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-[250px_290px_minmax(0,1fr)]">
         <ChordDisplay analysis={analysis} tab={soundingFrets} />
 
         <div className="rounded-xl border border-[#303541] bg-[#191C23] p-5">
@@ -636,7 +627,9 @@ export default function GuitarFretboard() {
           </p>
         </div>
 
-        <StrumPatternBuilder notes={strumNotes} onStrum={animate} />
+        <div className="@2xl:col-span-2 @5xl:col-span-1">
+          <StrumPatternBuilder notes={strumNotes} onStrum={animate} />
+        </div>
       </div>
     </section>
   );

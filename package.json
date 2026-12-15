@@ -1,11 +1,12 @@
-
 {
-    "name": "chordsense",
-    "version": "0.1.0",
-    "private": true,
-    "scripts": {
-      "dev:web": "pnpm --filter web dev",
-      "build:web": "pnpm --filter web build"
-    }
+  "name": "chordsense",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter web --filter server dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:server": "pnpm --filter server dev",
+    "build:web": "pnpm --filter web build",
+    "test:server": "pnpm --filter server test"
   }
-  
+}

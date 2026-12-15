@@ -92,3 +92,13 @@ export function chordToBoard(chord: ChordShape): {
 /** Sounding fret per string (low E → high e, null = muted), as the fretboard computes it. */
 export const shapeToFrets = (shape: string): (number | null)[] =>
   shape.split("").map((c) => (c === "x" ? null : Number(c)));
+
+/** Library chord for a chord name from a song sheet, accepting common spellings ("Amin", "CM7"). */
+export function findLibraryChord(name: string): ChordShape | undefined {
+  const normalized = name
+    .trim()
+    .replace(/min(?!or)/, "m")
+    .replace(/M7$/, "maj7")
+    .replace(/^([A-G][#b]?)maj$/, "$1");
+  return CHORD_LIBRARY.find((chord) => chord.name === normalized);
+}
