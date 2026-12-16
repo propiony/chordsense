@@ -7,7 +7,7 @@ import {
 } from "../../lib/audio/strumEngine";
 import { shapeToNotes } from "../../lib/music/practice";
 import { useBoardStore } from "../../store/boardStore";
-import { usePlayback } from "../../store/playbackStore";
+import { usePlayback, type PlayPosition } from "../../store/playbackStore";
 
 export type Stroke = StrumDirection | "rest";
 
@@ -82,11 +82,16 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
     if (!isPlaying) return;
 
     const pendingTimeouts = new Set<number>();
-    let step = 0;
     let nextStepTime = strumEngine.now() + 0.06;
+    // A resumed song carries on from where it was paused.
+    const start = practice ? usePlayback.getState().position : null;
+    let step = start?.step ?? 0;
     // Practice mode: which of the song's chords is playing, and for how many steps so far.
-    let chordIndex = 0;
-    let stepsIntoChord = 0;
+    let chordIndex = start?.chordIndex ?? 0;
+    let stepsIntoChord = start?.stepsIntoChord ?? 0;
+    // Position after the last step actually heard, saved if the song is paused.
+    let heard: PlayPosition | null = start;
+    let firstStep = true;
 
     const schedule = () => {
       const now = strumEngine.now();
@@ -98,7 +103,10 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
         // In practice mode the chord comes from the song, not the fretboard, so the
         // strums scheduled ahead of time already use the next chord.
         const chord = songChord ? shapeToNotes(songChord.shape) : notesRef.current;
-        const chordChanged = songChord !== null && stepsIntoChord === 0;
+        // Load the shape on each new chord, and on the first step after a resume.
+        const chordChanged = songChord !== null && (stepsIntoChord === 0 || firstStep);
+        firstStep = false;
+        const afterStep: { position: PlayPosition | null } = { position: null };
         const playingIndex = chordIndex;
         let delays: Map<number, number> | null = null;
 
@@ -113,6 +121,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
         // Update the UI when the step is heard, not when it is scheduled.
         const timeout = window.setTimeout(() => {
           pendingTimeouts.delete(timeout);
+          if (afterStep.position) heard = afterStep.position;
           setCurrentStep(stepIndex);
           if (chordChanged && songChord) {
             loadChord(songChord.shape);
@@ -134,6 +143,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
             chordIndex = (chordIndex + 1) % practice.items.length; // loop the song
           }
         }
+        afterStep.position = { step, chordIndex, stepsIntoChord };
       }
     };
 
@@ -143,6 +153,11 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
     return () => {
       window.clearInterval(interval);
       pendingTimeouts.forEach((timeout) => window.clearTimeout(timeout));
+      // Paused (not stopped or replaced): remember where, so resume carries on.
+      const state = usePlayback.getState();
+      if (practice && state.practice === practice && !state.isPlaying && heard) {
+        state.savePosition(heard);
+      }
     };
   }, [isPlaying, practice, loadChord, setPracticeIndex]);
 
@@ -184,11 +199,13 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium tracking-wider text-subtle uppercase">
-            Strumming pattern
+            Freestyle strumming
           </p>
           <p className="mt-1 text-xs text-subtle">
             {practice
-              ? "Playing your song's chords in this pattern. Change the pattern or tempo while it plays."
+              ? isPlaying
+                ? "Playing your song's chords in this pattern. Change the pattern or tempo while it plays."
+                : "Song paused. Resume it in the song panel, or play this pattern on its own."
               : `Click a step to cycle down · up · rest. Loops ${steps} steps of the chord your fingers hold.`}
           </p>
         </div>

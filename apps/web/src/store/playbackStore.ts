@@ -8,6 +8,13 @@ export interface PracticeSession {
   items: PracticeItem[];
 }
 
+/** Where a paused song picks up again: pattern step and chord progress. */
+export interface PlayPosition {
+  step: number;
+  chordIndex: number;
+  stepsIntoChord: number;
+}
+
 /** Eighth-note steps each chord lasts: half a bar, one bar or two bars. */
 export const STEPS_PER_CHORD_OPTIONS = [
   { steps: 4, label: "½ bar" },
@@ -30,6 +37,12 @@ interface PlaybackState {
   /** Play the song's chords one after another in the strumming pattern. */
   playPractice: (session: PracticeSession) => void;
   setPracticeIndex: (index: number) => void;
+  /** Saved by the scheduler when a song is paused. */
+  position: PlayPosition | null;
+  savePosition: (position: PlayPosition) => void;
+  /** Pause a song: keeps the session and where it was, so resume carries on. */
+  pause: () => void;
+  resume: () => void;
   stop: () => void;
 }
 
@@ -42,8 +55,12 @@ export const usePlayback = create<PlaybackState>((set) => ({
   practiceIndex: null,
   stepsPerChord: 8,
   setStepsPerChord: (stepsPerChord) => set({ stepsPerChord }),
-  playPattern: () => set({ isPlaying: true, practice: null, practiceIndex: null }),
-  playPractice: (practice) => set({ isPlaying: true, practice, practiceIndex: 0 }),
+  playPattern: () => set({ isPlaying: true, practice: null, practiceIndex: null, position: null }),
+  playPractice: (practice) => set({ isPlaying: true, practice, practiceIndex: 0, position: null }),
   setPracticeIndex: (practiceIndex) => set({ practiceIndex }),
-  stop: () => set({ isPlaying: false, practice: null, practiceIndex: null }),
+  position: null,
+  savePosition: (position) => set({ position }),
+  pause: () => set({ isPlaying: false }),
+  resume: () => set({ isPlaying: true }),
+  stop: () => set({ isPlaying: false, practice: null, practiceIndex: null, position: null }),
 }));

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ClipboardPaste, ExternalLink, Loader2, Lock, Play, Search, Square, Star } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, ExternalLink, Loader2, Lock, Pause, Play, Search, Square, Star } from "lucide-react";
 import { fetchSongSheet, searchSongs } from "../../lib/api/songs";
 import { findLibraryChord } from "../../lib/music/chordLibrary";
 import { buildChord } from "../../lib/music/chordBuilder";
@@ -199,7 +199,7 @@ function SearchMode() {
         </form>
       </div>
 
-      <div className="min-h-48 flex-1 overflow-y-auto p-5" data-sheet-scroll>
+      <div className="flex min-h-48 flex-1 flex-col overflow-y-auto p-5">
         {view.kind === "idle" && (
           <p className="text-sm text-subtle">Search for a song to see its chords and lyrics here.</p>
         )}
@@ -291,7 +291,7 @@ function PasteMode() {
   const searchUrl = `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(title.trim())}`;
 
   return (
-    <div className="min-h-48 flex-1 overflow-y-auto p-5" data-sheet-scroll>
+    <div className="flex min-h-48 flex-1 flex-col overflow-y-auto p-5">
       {shown ? (
         <SheetView
           sheet={shown}
@@ -445,51 +445,59 @@ function SheetView({
     sheet.difficulty && sheet.difficulty[0].toUpperCase() + sheet.difficulty.slice(1),
   ].filter(Boolean) as string[];
 
+  // Everything down to the chord list stays in place; only the lyrics box scrolls,
+  // both ways, so its scrollbars are always on screen.
   return (
-    <div>
-      {onBack && (
-        <button
-          onClick={onBack}
-          className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-accent"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
-        </button>
-      )}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-accent"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
+          </button>
+        )}
 
-      <h3 className="ui-heading text-2xl text-ink">{sheet.song}</h3>
-      {sheet.artist && <p className="text-sm text-muted">{sheet.artist}</p>}
+        <h3 className="ui-heading text-2xl text-ink">{sheet.song}</h3>
+        {sheet.artist && <p className="text-sm text-muted">{sheet.artist}</p>}
 
-      {facts.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {facts.map((fact) => (
-            <span key={fact} className="rounded-md border border-line bg-control px-2 py-0.5 text-xs text-ink-soft">
-              {fact}
-            </span>
+        {facts.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {facts.map((fact) => (
+              <span key={fact} className="rounded-md border border-line bg-control px-2 py-0.5 text-xs text-ink-soft">
+                {fact}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {sheet.url && (
+          <a
+            href={sheet.url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
+          >
+            Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+
+        <PracticeBar sheet={sheet} owner={owner} />
+
+        {/* Every chord in the song */}
+        <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
+          {sheet.chords.map((name) => (
+            <ChordChip key={name} name={name} active={name === activeChord} onChord={onChord} pill />
           ))}
         </div>
-      )}
-
-      {sheet.url && (
-        <a
-          href={sheet.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
-        >
-          Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
-        </a>
-      )}
-
-      <PracticeBar sheet={sheet} owner={owner} />
-
-      {/* Every chord in the song */}
-      <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
-        {sheet.chords.map((name) => (
-          <ChordChip key={name} name={name} active={name === activeChord} onChord={onChord} pill />
-        ))}
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-lg bg-panel p-4 font-mono text-[13px] leading-5">
+      <div
+        className="mt-4 min-h-40 flex-1 overflow-auto rounded-lg bg-panel p-4 font-mono text-[13px] leading-5"
+        data-sheet-scroll
+        data-testid="sheet-lyrics"
+      >
         {sheet.lines.map((line, index) => (
           <SheetLineView
             key={index}
@@ -521,6 +529,9 @@ function PracticeBar({ sheet, owner }: { sheet: SongSheet; owner: string }) {
   const stepsPerChord = usePlayback((state) => state.stepsPerChord);
   const setStepsPerChord = usePlayback((state) => state.setStepsPerChord);
   const playPractice = usePlayback((state) => state.playPractice);
+  const isPlaying = usePlayback((state) => state.isPlaying);
+  const pause = usePlayback((state) => state.pause);
+  const resume = usePlayback((state) => state.resume);
   const stop = usePlayback((state) => state.stop);
   const loadChord = useBoardStore((state) => state.loadChord);
 
@@ -529,9 +540,16 @@ function PracticeBar({ sheet, owner }: { sheet: SongSheet; owner: string }) {
   const now = index !== null ? items[index] : null;
   const next = index !== null ? items[(index + 1) % items.length] : items[0];
 
+  const paused = running && !isPlaying;
+
   const toggle = async () => {
     if (running) {
-      stop();
+      if (paused) {
+        await strumEngine.unlock();
+        resume();
+      } else {
+        pause();
+      }
       return;
     }
     await strumEngine.unlock();
@@ -549,24 +567,33 @@ function PracticeBar({ sheet, owner }: { sheet: SongSheet; owner: string }) {
             {items.length === 0
               ? "No playable chords in this sheet."
               : running && now
-                ? `Chord ${index! + 1} of ${items.length}`
+                ? `${paused ? "Paused at chord" : "Chord"} ${index! + 1} of ${items.length}`
                 : `${items.length} chord changes, played in your strumming pattern`}
           </p>
         </div>
-        <button
-          onClick={toggle}
-          disabled={items.length === 0}
-          aria-pressed={running}
-          data-testid="practice-toggle"
-          className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-            running
-              ? "border border-accent bg-control text-accent hover:bg-control-hover"
-              : "bg-accent text-on-accent hover:bg-accent-hover"
-          }`}
-        >
-          {running ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          {running ? "Stop" : "Play song"}
-        </button>
+        <div className="flex shrink-0 gap-1.5">
+          <button
+            onClick={toggle}
+            disabled={items.length === 0}
+            aria-pressed={running && !paused}
+            data-testid="practice-toggle"
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {running && !paused ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            {!running ? "Play song" : paused ? "Resume" : "Pause"}
+          </button>
+          {running && (
+            <button
+              onClick={stop}
+              aria-label="Stop and go back to the start"
+              title="Stop and go back to the start"
+              data-testid="practice-stop"
+              className="flex cursor-pointer items-center rounded-lg border border-edge bg-card px-2.5 py-2 text-muted transition hover:border-edge-strong hover:text-ink"
+            >
+              <Square className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {items.length > 0 && (
