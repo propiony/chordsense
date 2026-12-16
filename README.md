@@ -6,7 +6,19 @@ Interactive guitar fretboard with chord detection, strumming, a strumming-patter
 The live site has everything except Ultimate Guitar search, which only runs on your own
 computer (see below). There, the song panel's **Paste a sheet** mode takes chords and lyrics
 copied from anywhere (chords above the lyrics, ChordPro `[G]inline` chords or `[Chorus]`
-headings) and makes every chord clickable. It all runs in the browser. Every push to `main` redeploys it through GitHub Actions
+headings) and makes every chord clickable. It all runs in the browser.
+
+**The deck and player.** The player at the bottom of the screen is the only Play button. It
+strums your pattern over the chords in the deck, one after another, changing the fretboard's
+shape with each chord. Add chords to the deck with + in the chord library or **Add held chord**
+for any shape you finger, or press **Practise this song** on a sheet to load its chords (the
+sheet highlights along, and your own chords are kept for later). Click a chord in the deck to
+set its length (half a bar, one bar or two), move it or remove it, or give every chord the same
+length with **All chords**. In **Auto** mode each chord plays for its length and then the next
+starts; in **Freestyle** mode a chord keeps playing until you pick the next one (click it, press
+← / →, or use the skip buttons). With an empty deck the player loops the chord on the fretboard.
+
+Every push to `main` redeploys it through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).
 
 ## Run it

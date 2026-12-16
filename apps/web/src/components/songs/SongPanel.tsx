@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ClipboardPaste, ExternalLink, Loader2, Lock, Search, Star } from "lucide-react";
+import { ArrowLeft, AudioLines, ClipboardPaste, ExternalLink, Loader2, Lock, Play, Search, Star } from "lucide-react";
 import { fetchSongSheet, searchSongs } from "../../lib/api/songs";
 import { findLibraryChord } from "../../lib/music/chordLibrary";
 import { buildChord } from "../../lib/music/chordBuilder";
 import { parseChordSheet } from "../../lib/music/parseChordSheet";
-import { useCustomChords } from "../../store/customChordStore";
+import { buildPracticeSequence } from "../../lib/music/practice";
+import { strumEngine } from "../../lib/audio/strumEngine";
+import { usePlayback } from "../../store/playbackStore";
+import { deckChordFromShape, useDeck } from "../../store/deckStore";
 import { useBoardStore } from "../../store/boardStore";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
@@ -26,14 +29,13 @@ type Mode = "search" | "paste";
 
 const PASTE_STORAGE_KEY = "chordsense-pasted-sheet";
 
-/** Library or custom fingering if there is one, otherwise a generated shape. */
+/** Library fingering if there is one, otherwise a generated shape. */
 function usePlayChord() {
   const [activeChord, setActiveChord] = useState<string | null>(null);
   const loadChord = useBoardStore((state) => state.loadChord);
-  const customChords = useCustomChords((state) => state.chords);
 
   const playChord = (name: string) => {
-    const known = findLibraryChord(name, customChords);
+    const known = findLibraryChord(name);
     const built = known ? null : buildChord(name);
     const chord = known ?? (built?.ok ? built.chord : null);
     if (!chord) return;
@@ -49,7 +51,7 @@ export default function SongPanel() {
   const [mode, setMode] = useState<Mode>(SONG_SEARCH_ENABLED ? "search" : "paste");
 
   return (
-    <aside className="ui-card flex max-h-[calc(100vh-3rem)] flex-col rounded-2xl xl:sticky xl:top-6">
+    <aside className="ui-card flex max-h-[calc(100vh-9rem)] flex-col rounded-2xl xl:sticky xl:top-6">
       <div className="p-5 pb-0">
         <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
         <p className="mt-1 text-xs text-subtle">
@@ -196,7 +198,7 @@ function SearchMode() {
         </form>
       </div>
 
-      <div className="min-h-48 flex-1 overflow-y-auto p-5">
+      <div className="flex min-h-48 flex-1 flex-col overflow-y-auto p-5">
         {view.kind === "idle" && (
           <p className="text-sm text-subtle">Search for a song to see its chords and lyrics here.</p>
         )}
@@ -288,7 +290,7 @@ function PasteMode() {
   const searchUrl = `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(title.trim())}`;
 
   return (
-    <div className="min-h-48 flex-1 overflow-y-auto p-5">
+    <div className="flex min-h-48 flex-1 flex-col overflow-y-auto p-5">
       {shown ? (
         <SheetView
           sheet={shown}
@@ -420,6 +422,19 @@ function SheetView({
   onBack?: () => void;
   backLabel?: string;
 }) {
+  const practice = useMemo(() => buildPracticeSequence(sheet.lines), [sheet.lines]);
+  // Same song, same key: the deck remembers which sheet it came from by its contents.
+  const songKey = useMemo(
+    () => [sheet.song, sheet.artist, ...practice.items.map((item) => `${item.line}.${item.mark}.${item.name}`)].join("|"),
+    [sheet.song, sheet.artist, practice.items]
+  );
+  const inDeck = useDeck((state) => state.source === "song" && state.song?.key === songKey);
+  const deckItems = useDeck((state) => state.song?.items);
+  const current = usePlayback((state) => state.current);
+  const active = usePlayback((state) => state.isPlaying || state.paused);
+  const playing =
+    inDeck && active && current?.index != null ? (deckItems?.[current.index] ?? null) : null;
+
   const facts = [
     sheet.key && `Key ${sheet.key}`,
     sheet.capo && `Capo ${sheet.capo}`,
@@ -427,53 +442,140 @@ function SheetView({
     sheet.difficulty && sheet.difficulty[0].toUpperCase() + sheet.difficulty.slice(1),
   ].filter(Boolean) as string[];
 
+  // Everything down to the chord list stays in place; only the lyrics box scrolls,
+  // both ways, so its scrollbars are always on screen.
   return (
-    <div>
-      {onBack && (
-        <button
-          onClick={onBack}
-          className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-accent"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
-        </button>
-      )}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-accent"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
+          </button>
+        )}
 
-      <h3 className="ui-heading text-2xl text-ink">{sheet.song}</h3>
-      {sheet.artist && <p className="text-sm text-muted">{sheet.artist}</p>}
+        <h3 className="ui-heading text-2xl text-ink">{sheet.song}</h3>
+        {sheet.artist && <p className="text-sm text-muted">{sheet.artist}</p>}
 
-      {facts.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {facts.map((fact) => (
-            <span key={fact} className="rounded-md border border-line bg-control px-2 py-0.5 text-xs text-ink-soft">
-              {fact}
-            </span>
+        {facts.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {facts.map((fact) => (
+              <span key={fact} className="rounded-md border border-line bg-control px-2 py-0.5 text-xs text-ink-soft">
+                {fact}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {sheet.url && (
+          <a
+            href={sheet.url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
+          >
+            Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+
+        <PracticeButton sheet={sheet} songKey={songKey} practice={practice} inDeck={inDeck} />
+
+        {/* Every chord in the song */}
+        <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
+          {sheet.chords.map((name) => (
+            <ChordChip key={name} name={name} active={name === activeChord} onChord={onChord} pill />
           ))}
         </div>
-      )}
-
-      {sheet.url && (
-        <a
-          href={sheet.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-xs text-accent-2 hover:underline"
-        >
-          Open on Ultimate Guitar <ExternalLink className="h-3 w-3" />
-        </a>
-      )}
-
-      {/* Every chord in the song */}
-      <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
-        {sheet.chords.map((name) => (
-          <ChordChip key={name} name={name} active={name === activeChord} onChord={onChord} pill />
-        ))}
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-lg bg-panel p-4 font-mono text-[13px] leading-5">
+      <div
+        className="mt-4 min-h-40 flex-1 overflow-auto rounded-lg bg-panel p-4 font-mono text-[13px] leading-5"
+        data-sheet-scroll
+        data-testid="sheet-lyrics"
+      >
         {sheet.lines.map((line, index) => (
-          <SheetLineView key={index} line={line} activeChord={activeChord} onChord={onChord} />
+          <SheetLineView
+            key={index}
+            line={line}
+            activeChord={activeChord}
+            onChord={onChord}
+            playingMark={playing?.line === index ? (playing.mark ?? null) : null}
+          />
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Load the song's chords into the deck, in order, and start the player. The
+ * player at the bottom of the screen does the rest; this sheet highlights along.
+ */
+function PracticeButton({
+  sheet,
+  songKey,
+  practice,
+  inDeck,
+}: {
+  sheet: SongSheet;
+  songKey: string;
+  practice: ReturnType<typeof buildPracticeSequence>;
+  inDeck: boolean;
+}) {
+  const { items, skipped } = practice;
+  const current = usePlayback((state) => state.current);
+  const isPlaying = usePlayback((state) => state.isPlaying);
+  const paused = usePlayback((state) => state.paused);
+  const setBoard = useBoardStore((state) => state.setBoard);
+
+  const start = async () => {
+    await strumEngine.unlock();
+    const { defaultSteps, loadSong } = useDeck.getState();
+    const deck = items.map((item) =>
+      deckChordFromShape(item.shape, defaultSteps, { name: item.name, line: item.line, mark: item.mark })
+    );
+    loadSong({ key: songKey, title: sheet.song, items: deck });
+    // Show the first shape straight away rather than when its first strum sounds.
+    setBoard(deck[0].board);
+    usePlayback.getState().play();
+  };
+
+  const position = inDeck && (isPlaying || paused) && current?.index != null ? current.index + 1 : null;
+
+  return (
+    <div className="ui-panel mt-4 flex flex-wrap items-center gap-3 rounded-lg p-3" data-testid="practice-bar">
+      {inDeck ? (
+        <>
+          <AudioLines className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-ink-soft" aria-live="polite" data-testid="practice-status">
+            {position
+              ? `${paused ? "Paused at chord" : "Playing chord"} ${position} of ${items.length} in the player below`
+              : `In the player below: ${items.length} chords. Press Play there.`}
+          </p>
+        </>
+      ) : (
+        <>
+          <button
+            onClick={start}
+            disabled={items.length === 0}
+            data-testid="practice-toggle"
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Play className="h-4 w-4" fill="currentColor" />
+            Practise this song
+          </button>
+          <p className="min-w-0 text-xs text-muted">
+            {items.length === 0
+              ? "No playable chords in this sheet."
+              : `Plays its ${items.length} chord changes in your strumming pattern.`}
+          </p>
+        </>
+      )}
+      {skipped.length > 0 && (
+        <p className="basis-full text-xs text-subtle">Skipped (no shape in the first five frets): {skipped.join(", ")}</p>
+      )}
     </div>
   );
 }
@@ -482,11 +584,31 @@ function SheetLineView({
   line,
   activeChord,
   onChord,
+  playingMark = null,
 }: {
   line: SheetLine;
   activeChord: string | null;
   onChord: (name: string) => void;
+  /** Index of the chord on this line that practice mode is playing now. */
+  playingMark?: number | null;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Keep the playing line in view inside the sheet, without scrolling the page.
+  useEffect(() => {
+    const element = ref.current;
+    const container = element?.closest<HTMLElement>("[data-sheet-scroll]");
+    if (playingMark === null || !element || !container) return;
+    const box = container.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    if (rect.top < box.top + 40 || rect.bottom > box.bottom - 40) {
+      container.scrollTo({
+        top: container.scrollTop + rect.top - box.top - box.height / 3,
+        behavior: "smooth",
+      });
+    }
+  }, [playingMark]);
+
   if (line.kind === "blank") return <div className="h-4" />;
 
   if (line.kind === "section") {
@@ -502,31 +624,42 @@ function SheetLineView({
   let cursor = 0;
   line.chords.forEach((mark, i) => {
     if (mark.col > cursor) parts.push(line.text.slice(cursor, mark.col));
-    parts.push(<ChordChip key={i} name={mark.name} active={mark.name === activeChord} onChord={onChord} />);
+    parts.push(
+      <ChordChip
+        key={i}
+        name={mark.name}
+        active={mark.name === activeChord}
+        playing={i === playingMark}
+        onChord={onChord}
+      />
+    );
     cursor = mark.col + mark.name.length;
   });
   parts.push(line.text.slice(cursor));
 
-  return <div className="whitespace-pre text-subtle">{parts}</div>;
+  return (
+    <div ref={ref} className="whitespace-pre text-subtle">
+      {parts}
+    </div>
+  );
 }
 
 function ChordChip({
   name,
   active,
+  playing = false,
   onChord,
   pill = false,
 }: {
   name: string;
   active: boolean;
+  /** Practice mode is playing this exact chord of the sheet now. */
+  playing?: boolean;
   onChord: (name: string) => void;
   pill?: boolean;
 }) {
-  const customChords = useCustomChords((state) => state.chords);
   // Unknown spellings (e.g. "N.C.", unusual extensions) can't be shown.
-  const inLibrary = useMemo(
-    () => Boolean(findLibraryChord(name, customChords)) || buildChord(name).ok,
-    [name, customChords]
-  );
+  const inLibrary = useMemo(() => Boolean(findLibraryChord(name)) || buildChord(name).ok, [name]);
   const base = pill ? "rounded-md border px-2 py-0.5 font-mono text-sm" : "";
 
   if (!inLibrary) {
@@ -545,8 +678,11 @@ function ChordChip({
       onClick={() => onChord(name)}
       title={`Show ${name} on the fretboard`}
       aria-pressed={active}
+      aria-current={playing ? "step" : undefined}
       className={`cursor-pointer font-bold transition ${base} ${
-        active
+        playing
+          ? "rounded-sm bg-accent text-on-accent shadow-[0_0_0_3px_var(--color-accent)]"
+          : active
           ? `text-accent-strong ${pill ? "border-accent bg-accent/15" : "underline"}`
           : `text-accent hover:text-accent-strong ${pill ? "border-edge hover:border-accent" : "hover:underline"}`
       }`}

@@ -1,139 +1,37 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Eraser, Minus, Play, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Eraser, Minus } from "lucide-react";
 import {
-  strumEngine,
-  type StrumDirection,
-  type StrumNote,
-} from "../../lib/audio/strumEngine";
+  BAR_STEPS,
+  BARS,
+  EMPTY_BAR,
+  loopLength,
+  nextStroke,
+  PRESETS,
+  STEP_LABELS,
+  type Stroke,
+} from "../../lib/music/pattern";
+import { activeChords, useDeck } from "../../store/deckStore";
+import { usePlayback } from "../../store/playbackStore";
 
-export type Stroke = StrumDirection | "rest";
+/** Edit the strumming pattern. The player at the bottom of the screen plays it. */
+export default function StrumPatternBuilder() {
+  const pattern = usePlayback((state) => state.pattern);
+  const setPattern = usePlayback((state) => state.setPattern);
+  const isPlaying = usePlayback((state) => state.isPlaying);
+  const current = usePlayback((state) => state.current);
+  const deckSize = useDeck((state) => activeChords(state).length);
 
-/** Eighth-note steps per bar (4/4: 1 & 2 & 3 & 4 &). */
-const BAR_STEPS = 8;
-const BARS = 2;
-const STEP_LABELS = ["1", "&", "2", "&", "3", "&", "4", "&"];
-
-const D: Stroke = "down";
-const U: Stroke = "up";
-const R: Stroke = "rest";
-
-const PRESETS: { name: string; pattern: Stroke[] }[] = [
-  { name: "Folk", pattern: [D, R, D, U, R, U, D, U] },
-  { name: "Quarter downs", pattern: [D, R, D, R, D, R, D, R] },
-  { name: "Down-up", pattern: [D, U, D, U, D, U, D, U] },
-  { name: "Pop", pattern: [D, R, D, U, R, U, D, R] },
-  { name: "Off-beat", pattern: [R, U, R, U, R, U, R, U] },
-];
-
-const EMPTY_BAR: Stroke[] = Array(BAR_STEPS).fill("rest");
-
-/** Bar 2 only plays once it has at least one stroke; otherwise bar 1 loops on its own. */
-const loopLength = (pattern: Stroke[]) =>
-  pattern.slice(BAR_STEPS).some((stroke) => stroke !== "rest") ? BAR_STEPS * BARS : BAR_STEPS;
-
-/** rest → down → up → rest */
-const nextStroke = (stroke: Stroke): Stroke =>
-  stroke === "rest" ? "down" : stroke === "down" ? "up" : "rest";
-
-const SCHEDULE_AHEAD = 0.12; // seconds of audio scheduled in advance
-const TICK_MS = 25;
-
-interface StrumPatternBuilderProps {
-  /** Notes of the chord currently held on the fretboard. */
-  notes: StrumNote[];
-  /** Called when a scheduled strum actually sounds, for the string animation. */
-  onStrum: (delays: Map<number, number>) => void;
-}
-
-export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuilderProps) {
-  const [pattern, setPattern] = useState<Stroke[]>([...PRESETS[0].pattern, ...EMPTY_BAR]);
-  const [bpm, setBpm] = useState(90);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentStep, setCurrentStep] = useState<number | null>(null);
-
-  // The scheduler reads the latest values through refs so that changing the
-  // chord, pattern or tempo takes effect on the next step without restarting.
-  const notesRef = useRef(notes);
-  const patternRef = useRef(pattern);
-  const bpmRef = useRef(bpm);
-  const onStrumRef = useRef(onStrum);
-
-  useEffect(() => {
-    notesRef.current = notes;
-    patternRef.current = pattern;
-    bpmRef.current = bpm;
-    onStrumRef.current = onStrum;
-  });
-
-  useEffect(() => {
-    if (!isPlaying) return;
-
-    const pendingTimeouts = new Set<number>();
-    let step = 0;
-    let nextStepTime = strumEngine.now() + 0.06;
-
-    const schedule = () => {
-      const now = strumEngine.now();
-
-      while (nextStepTime < now + SCHEDULE_AHEAD) {
-        const stepIndex = step;
-        const stroke = patternRef.current[stepIndex];
-        const chord = notesRef.current;
-        let delays: Map<number, number> | null = null;
-
-        if (stroke !== "rest" && chord.length > 0) {
-          // Accent the beat (1, 2, 3, 4) a little more than the "&".
-          delays = strumEngine.strum(chord, stroke, {
-            when: nextStepTime,
-            accent: stepIndex % 2 === 0 ? 1 : 0.85,
-          });
-        }
-
-        // Update the UI when the step is heard, not when it is scheduled.
-        const timeout = window.setTimeout(() => {
-          pendingTimeouts.delete(timeout);
-          setCurrentStep(stepIndex);
-          if (delays) onStrumRef.current(delays);
-        }, Math.max(0, (nextStepTime - now) * 1000));
-        pendingTimeouts.add(timeout);
-
-        nextStepTime += 60 / bpmRef.current / 2; // eighth notes
-        // Re-check the length every step so filling or clearing bar 2 applies at once.
-        step += 1;
-        if (step >= loopLength(patternRef.current)) step = 0;
-      }
-    };
-
-    schedule();
-    const interval = window.setInterval(schedule, TICK_MS);
-
-    return () => {
-      window.clearInterval(interval);
-      pendingTimeouts.forEach((timeout) => window.clearTimeout(timeout));
-    };
-  }, [isPlaying]);
-
-  const togglePlay = async () => {
-    if (isPlaying) {
-      setIsPlaying(false);
-      setCurrentStep(null);
-      return;
-    }
-    await strumEngine.unlock();
-    setIsPlaying(true);
-  };
+  // The highlight only shows while something is playing.
+  const playingStep = isPlaying ? (current?.step ?? null) : null;
 
   const setStep = (index: number) =>
-    setPattern((current) =>
-      current.map((stroke, i) => (i === index ? nextStroke(stroke) : stroke))
-    );
+    setPattern((strokes) => strokes.map((stroke, i) => (i === index ? nextStroke(stroke) : stroke)));
 
   /** Presets fill bar 1 only, so a bar 2 the user built is kept. */
   const applyPreset = (preset: Stroke[]) =>
-    setPattern((current) => [...preset, ...current.slice(BAR_STEPS)]);
+    setPattern((strokes) => [...preset, ...strokes.slice(BAR_STEPS)]);
 
   const setBar2 = (bar: Stroke[]) =>
-    setPattern((current) => [...current.slice(0, BAR_STEPS), ...bar]);
+    setPattern((strokes) => [...strokes.slice(0, BAR_STEPS), ...bar]);
 
   const activePreset = PRESETS.find((preset) =>
     preset.pattern.every((stroke, i) => stroke === pattern[i])
@@ -142,33 +40,15 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
   const steps = loopLength(pattern);
   const bar2Empty = steps === BAR_STEPS;
 
-  const canPlay = notes.length > 0 || isPlaying;
-
   return (
-    <div className="ui-panel rounded-xl p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium tracking-wider text-subtle uppercase">
-            Strumming pattern
-          </p>
-          <p className="mt-1 text-xs text-subtle">
-            Click a step to cycle down · up · rest. Loops {steps} steps of the chord your fingers hold.
-          </p>
-        </div>
-
-        <button
-          onClick={togglePlay}
-          disabled={!canPlay}
-          aria-pressed={isPlaying}
-          className={`flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-            isPlaying
-              ? "border border-accent bg-control text-accent hover:bg-control-hover"
-              : "bg-accent text-on-accent hover:bg-accent-hover"
-          }`}
-        >
-          {isPlaying ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          {isPlaying ? "Stop" : "Play pattern"}
-        </button>
+    <div id="strumming-pattern" className="ui-panel scroll-mt-6 rounded-xl p-5">
+      <div className="mb-4">
+        <p className="text-xs font-medium tracking-wider text-subtle uppercase">Strumming pattern</p>
+        <p className="mt-1 text-xs text-subtle">
+          Click a step to cycle down · up · rest. The player at the bottom plays it over{" "}
+          {deckSize > 0 ? `your deck's ${deckSize} chord${deckSize === 1 ? "" : "s"}` : "the chord on the fretboard"},{" "}
+          {steps} steps a loop.
+        </p>
       </div>
 
       {/* Steps: bar 1, then bar 2 (only looped once it has a stroke) */}
@@ -215,7 +95,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
               >
                 {pattern.slice(bar * BAR_STEPS, (bar + 1) * BAR_STEPS).map((stroke, offset) => {
                   const index = bar * BAR_STEPS + offset;
-                  const isCurrent = currentStep === index;
+                  const isCurrent = playingStep === index;
                   const Icon = stroke === "down" ? ArrowDown : stroke === "up" ? ArrowUp : Minus;
 
                   return (
@@ -255,8 +135,8 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
         })}
       </div>
 
-      {/* Presets + tempo */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Presets */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-1.5">
           {PRESETS.map((preset) => (
             <button
@@ -274,18 +154,6 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           ))}
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-muted">
-          Tempo
-          <input
-            type="range"
-            min={50}
-            max={200}
-            value={bpm}
-            onChange={(event) => setBpm(Number(event.target.value))}
-            className="w-28 accent-accent"
-          />
-          <span className="w-14 font-mono text-ink-soft">{bpm} BPM</span>
-        </label>
       </div>
     </div>
   );
