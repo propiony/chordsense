@@ -6,6 +6,7 @@ import { fretsToNotes, soundingFrets as boardFrets, STRINGS } from "../../lib/mu
 import { strumEngine, type StrumDirection } from "../../lib/audio/strumEngine";
 import { CHORD_LIBRARY, shapeToFrets } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
+import { useUi } from "../../store/uiStore";
 import ChordDisplay from "./ChordDisplay";
 import ChordLibraryDrawer from "./ChordLibraryDrawer";
 import StrumPatternBuilder from "./StrumPatternBuilder";
@@ -80,7 +81,8 @@ export default function GuitarFretboard() {
   const setMutedStrings = useBoardStore((state) => state.setMutedStrings);
   const clearBoard = useBoardStore((state) => state.clear);
 
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  const libraryOpen = useUi((state) => state.libraryOpen);
+  const setLibraryOpen = useUi((state) => state.setLibraryOpen);
 
   // The latest strum, from here or from the player, for the string animation.
   const strumAnimation = useBoardStore((state) => state.strum);
@@ -129,11 +131,11 @@ export default function GuitarFretboard() {
     animate(new Map());
   };
 
-  // Keyboard: Space / ↓ = down strum, ↑ = up strum, M = mute, / = chord library.
+  // Keyboard: Space / ↓ = down strum, ↑ = up strum, M = mute, / = chord library, ? = help.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (libraryOpen) return;
+      if (libraryOpen || useUi.getState().helpOpen) return;
 
       // "/" opens the chord library from anywhere except a text field.
       const target = event.target;
@@ -143,6 +145,11 @@ export default function GuitarFretboard() {
       if (event.key === "/" && !typing) {
         event.preventDefault();
         setLibraryOpen(true);
+        return;
+      }
+      if (event.key === "?" && !typing) {
+        event.preventDefault();
+        useUi.getState().setHelpOpen(true);
         return;
       }
       if (isInteractiveTarget(target)) return;
