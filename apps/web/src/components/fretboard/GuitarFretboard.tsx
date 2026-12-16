@@ -1,21 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Hand, LayoutGrid } from "lucide-react";
 import type { Finger, FingerPosition, GuitarString } from "../../types/guitar";
 import { detectChord } from "../../lib/music/chordDetection";
-import { OPEN_STRING_MIDI } from "../../lib/music/notes";
-import {
-  strumEngine,
-  type StrumDirection,
-  type StrumNote,
-} from "../../lib/audio/strumEngine";
+import { fretsToNotes, soundingFrets as boardFrets, STRINGS } from "../../lib/music/board";
+import { strumEngine, type StrumDirection } from "../../lib/audio/strumEngine";
 import { CHORD_LIBRARY, shapeToFrets } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
-import { useCustomChords } from "../../store/customChordStore";
 import ChordDisplay from "./ChordDisplay";
 import ChordLibraryDrawer from "./ChordLibraryDrawer";
 import StrumPatternBuilder from "./StrumPatternBuilder";
-
-const STRINGS: GuitarString[] = [6, 5, 4, 3, 2, 1];
 
 const STRING_NOTES = ["E", "A", "D", "G", "B", "e"];
 
@@ -71,12 +64,6 @@ function findBarres(positions: FingerPosition[]) {
     }));
 }
 
-interface StrumAnimation {
-  id: number;
-  /** Delay in seconds per string index (0 = low E). */
-  delays: Map<number, number>;
-}
-
 const isInteractiveTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
@@ -95,10 +82,9 @@ export default function GuitarFretboard() {
 
   const [libraryOpen, setLibraryOpen] = useState(false);
 
-  const [strumAnimation, setStrumAnimation] =
-    useState<StrumAnimation>({ id: 0, delays: new Map() });
-
-  const animationId = useRef(0);
+  // The latest strum, from here or from the player, for the string animation.
+  const strumAnimation = useBoardStore((state) => state.strum);
+  const animate = useBoardStore((state) => state.animate);
 
   /**
    * Fret that sounds on each string, low E first. A string sounds at the
@@ -106,25 +92,11 @@ export default function GuitarFretboard() {
    * all (null) when muted.
    */
   const soundingFrets = useMemo(
-    () =>
-      STRINGS.map((string) => {
-        if (mutedStrings.includes(string)) return null;
-        return positions
-          .filter((position) => position.string === string)
-          .reduce((highest, position) => Math.max(highest, position.fret), 0);
-      }),
+    () => boardFrets({ positions, mutedStrings }),
     [positions, mutedStrings]
   );
 
-  const strumNotes = useMemo<StrumNote[]>(
-    () =>
-      soundingFrets.flatMap((fret, stringIndex) =>
-        fret === null
-          ? []
-          : [{ stringIndex, midi: OPEN_STRING_MIDI[STRINGS[stringIndex]] + fret }]
-      ),
-    [soundingFrets]
-  );
+  const strumNotes = useMemo(() => fretsToNotes(soundingFrets), [soundingFrets]);
 
   const analysis = useMemo(
     () => detectChord(strumNotes.map((note) => note.midi)),
@@ -135,11 +107,6 @@ export default function GuitarFretboard() {
   useEffect(() => {
     strumEngine.preload(strumNotes.map((note) => note.midi));
   }, [strumNotes]);
-
-  const animate = useCallback((delays: Map<number, number>) => {
-    animationId.current += 1;
-    setStrumAnimation({ id: animationId.current, delays });
-  }, []);
 
   const strum = useCallback(
     (direction: StrumDirection) => {
@@ -238,11 +205,8 @@ export default function GuitarFretboard() {
     );
   };
 
-  const customChords = useCustomChords((state) => state.chords);
-  const library = [...CHORD_LIBRARY, ...customChords];
-
   /** Library chord whose sounding notes match the board, if any. */
-  const activeChord = library.find((chord) =>
+  const activeChord = CHORD_LIBRARY.find((chord) =>
     shapeToFrets(chord.shape).every((fret, index) => fret === soundingFrets[index])
   );
 
@@ -613,7 +577,7 @@ export default function GuitarFretboard() {
         </div>
 
         <div className="@2xl:col-span-2 @5xl:col-span-1">
-          <StrumPatternBuilder notes={strumNotes} onStrum={animate} />
+          <StrumPatternBuilder />
         </div>
       </div>
     </section>

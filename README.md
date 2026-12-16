@@ -8,9 +8,15 @@ computer (see below). There, the song panel's **Paste a sheet** mode takes chord
 copied from anywhere (chords above the lyrics, ChordPro `[G]inline` chords or `[Chorus]`
 headings) and makes every chord clickable. It all runs in the browser.
 
-**Play song** (practice mode) plays a sheet's chords in order through your strumming
-pattern: the fretboard changes shape with each chord, the sheet highlights where you are,
-and you pick the tempo and whether each chord lasts half a bar, one bar or two. Every push to `main` redeploys it through GitHub Actions
+**The deck and player.** The player at the bottom of the screen is the only Play button. It
+strums your pattern over the chords in the deck, one after another, changing the fretboard's
+shape with each chord. Add chords to the deck with + in the chord library or **Add held chord**
+for any shape you finger, or press **Practise this song** on a sheet to load its chords (the
+sheet highlights along, and your own chords are kept for later). Click a chord in the deck to
+set its length (half a bar, one bar or two), move it or remove it. With an empty deck the player
+loops the chord on the fretboard.
+
+Every push to `main` redeploys it through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).
 
 ## Run it

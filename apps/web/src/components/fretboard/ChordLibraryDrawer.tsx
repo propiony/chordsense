@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Plus, Search, X } from "lucide-react";
 import { buildChord, parseChordName } from "../../lib/music/chordBuilder";
-import { CHORD_LIBRARY, type ChordGroup, type ChordShape } from "../../lib/music/chordLibrary";
+import { chordToBoard, CHORD_LIBRARY, type ChordGroup, type ChordShape } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
-import { useCustomChords } from "../../store/customChordStore";
+import { activeChords, useDeck } from "../../store/deckStore";
 import ChordDiagram from "./ChordDiagram";
 
 type Tab = "All" | ChordGroup;
 
-const TABS: Tab[] = ["All", "Major", "Minor", "7th", "Custom"];
+const TABS: Tab[] = ["All", "Major", "Minor", "7th"];
 
 interface Props {
   open: boolean;
@@ -25,11 +25,11 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
   const inputRef = useRef<HTMLInputElement>(null);
 
   const loadChord = useBoardStore((state) => state.loadChord);
-  const customChords = useCustomChords((state) => state.chords);
-  const addCustom = useCustomChords((state) => state.add);
-  const removeCustom = useCustomChords((state) => state.remove);
+  const addToDeck = useDeck((state) => state.add);
+  const deckSize = useDeck((state) => activeChords(state).length);
+  const [added, setAdded] = useState<string | null>(null);
 
-  const library = useMemo(() => [...CHORD_LIBRARY, ...customChords], [customChords]);
+  const library = CHORD_LIBRARY;
   const text = query.trim();
 
   const shown = library.filter(
@@ -55,7 +55,8 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    inputRef.current?.focus();
+    // Select the last search, so typing replaces it.
+    inputRef.current?.select();
     return () => {
       document.body.style.overflow = overflow;
       previous?.focus();
@@ -93,7 +94,10 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
     if (pick) loadChord(pick);
   };
 
-  const customCount = customChords.length;
+  const addChord = (chord: ChordShape) => {
+    addToDeck({ name: chord.name, shape: chord.shape, board: chordToBoard(chord) });
+    setAdded(chord.name);
+  };
 
   return (
     <div
@@ -167,22 +171,19 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
           <div role="tablist" aria-label="Chord groups" className="mt-3 flex flex-wrap gap-1.5">
             {TABS.map((name) => {
               const selected = tab === name;
-              const disabled = name === "Custom" && customCount === 0;
               return (
                 <button
                   key={name}
                   role="tab"
                   aria-selected={selected}
-                  disabled={disabled}
                   onClick={() => setTab(name)}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition ${
                     selected
                       ? "border-accent bg-accent font-semibold text-on-accent"
                       : "border-edge text-ink-soft hover:border-edge-strong hover:text-ink"
                   }`}
                 >
                   {name}
-                  {name === "Custom" && customCount > 0 ? ` · ${customCount}` : ""}
                 </button>
               );
             })}
@@ -199,13 +200,13 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
                 </div>
                 <button
                   onClick={() => {
-                    addCustom(built);
+                    addChord(built);
                     loadChord(built);
                   }}
                   className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-edge bg-control px-3 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent"
                 >
                   <Plus className="h-4 w-4" />
-                  Add to my chords
+                  Add to deck
                 </button>
               </div>
             </div>
@@ -222,34 +223,41 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
               {shown.map((chord) => (
                 <div key={chord.name} className="relative">
                   <ChordCard chord={chord} active={activeName === chord.name} onPick={() => loadChord(chord)} />
-                  {chord.group === "Custom" && (
-                    <button
-                      onClick={() => removeCustom(chord.name)}
-                      aria-label={`Remove ${chord.name} from your chords`}
-                      title="Remove"
-                      className="absolute top-1.5 right-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-subtle hover:bg-control hover:text-danger"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                  <button
+                    onClick={() => addChord(chord)}
+                    aria-label={`Add ${chord.name} to the deck`}
+                    title="Add to the deck"
+                    data-testid={`deck-add-${chord.name}`}
+                    className="absolute top-1.5 right-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-edge bg-card text-ink-soft shadow-sm transition hover:border-accent hover:bg-accent hover:text-on-accent"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
               ))}
             </div>
           )}
 
           {!built && !error && shown.length === 0 && (
-            <p className="text-sm text-muted">No chords here yet. Search for one to add it.</p>
+            <p className="text-sm text-muted">No chords match.</p>
           )}
         </div>
 
-        <p className="shrink-0 border-t border-line px-5 py-3 text-xs text-muted">
-          {activeName ? (
+        <p className="shrink-0 border-t border-line px-5 py-3 text-xs text-muted" aria-live="polite">
+          {added ? (
             <span className="flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5 text-success" />
-              <span className="font-semibold text-ink">{activeName}</span> is on the fretboard. Close the drawer to strum it.
+              <span>
+                <span className="font-semibold text-ink">{added}</span> added. The deck has {deckSize} chord
+                {deckSize === 1 ? "" : "s"}: press Play at the bottom.
+              </span>
+            </span>
+          ) : activeName ? (
+            <span>
+              <span className="font-semibold text-ink">{activeName}</span> is on the fretboard. Press + on a chord to
+              add it to the deck.
             </span>
           ) : (
-            "Click a chord to put it on the fretboard. The drawer stays open so you can compare shapes."
+            "Click a chord to see it on the fretboard. Press + to add it to the deck."
           )}
         </p>
       </div>

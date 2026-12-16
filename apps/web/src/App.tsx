@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import GuitarFretboard from "./components/fretboard/GuitarFretboard";
+import PlayerDock from "./components/player/PlayerDock";
 import SongPanel from "./components/songs/SongPanel";
 import ThemeSwitcher from "./components/ThemeSwitcher";
 import { applyTheme, THEMES, useTheme } from "./store/themeStore";
@@ -28,7 +29,8 @@ function App() {
       </header>
 
       {/* Main content */}
-      <main className="mx-auto max-w-[1600px] px-6 py-8">
+      {/* Bottom padding keeps the end of the page clear of the player. */}
+      <main className="mx-auto max-w-[1600px] px-6 pt-8 pb-48 lg:pb-32">
 
         <div className="mb-8">
           <p className="mb-1 text-xs font-semibold tracking-widest text-accent uppercase">
@@ -51,6 +53,8 @@ function App() {
         </div>
 
       </main>
+
+      <PlayerDock />
     </div>
   );
 }

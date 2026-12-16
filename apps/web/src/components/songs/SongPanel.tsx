@@ -1,13 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ClipboardPaste, ExternalLink, Loader2, Lock, Pause, Play, Search, Square, Star } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, AudioLines, ClipboardPaste, ExternalLink, Loader2, Lock, Play, Search, Star } from "lucide-react";
 import { fetchSongSheet, searchSongs } from "../../lib/api/songs";
 import { findLibraryChord } from "../../lib/music/chordLibrary";
 import { buildChord } from "../../lib/music/chordBuilder";
 import { parseChordSheet } from "../../lib/music/parseChordSheet";
 import { buildPracticeSequence } from "../../lib/music/practice";
 import { strumEngine } from "../../lib/audio/strumEngine";
-import { STEPS_PER_CHORD_OPTIONS, usePlayback } from "../../store/playbackStore";
-import { useCustomChords } from "../../store/customChordStore";
+import { usePlayback } from "../../store/playbackStore";
+import { deckChordFromShape, useDeck } from "../../store/deckStore";
 import { useBoardStore } from "../../store/boardStore";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
@@ -29,14 +29,13 @@ type Mode = "search" | "paste";
 
 const PASTE_STORAGE_KEY = "chordsense-pasted-sheet";
 
-/** Library or custom fingering if there is one, otherwise a generated shape. */
+/** Library fingering if there is one, otherwise a generated shape. */
 function usePlayChord() {
   const [activeChord, setActiveChord] = useState<string | null>(null);
   const loadChord = useBoardStore((state) => state.loadChord);
-  const customChords = useCustomChords((state) => state.chords);
 
   const playChord = (name: string) => {
-    const known = findLibraryChord(name, customChords);
+    const known = findLibraryChord(name);
     const built = known ? null : buildChord(name);
     const chord = known ?? (built?.ok ? built.chord : null);
     if (!chord) return;
@@ -52,7 +51,7 @@ export default function SongPanel() {
   const [mode, setMode] = useState<Mode>(SONG_SEARCH_ENABLED ? "search" : "paste");
 
   return (
-    <aside className="ui-card flex max-h-[calc(100vh-3rem)] flex-col rounded-2xl xl:sticky xl:top-6">
+    <aside className="ui-card flex max-h-[calc(100vh-9rem)] flex-col rounded-2xl xl:sticky xl:top-6">
       <div className="p-5 pb-0">
         <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
         <p className="mt-1 text-xs text-subtle">
@@ -423,20 +422,18 @@ function SheetView({
   onBack?: () => void;
   backLabel?: string;
 }) {
-  const owner = useId();
-  const practice = usePlayback((state) => state.practice);
-  const practiceIndex = usePlayback((state) => state.practiceIndex);
-  const playing =
-    practice?.owner === owner && practiceIndex !== null ? practice.items[practiceIndex] : null;
-
-  // Leaving this sheet (back, edit, another song) stops its practice run.
-  useEffect(
-    () => () => {
-      const { practice: running, stop } = usePlayback.getState();
-      if (running?.owner === owner) stop();
-    },
-    [owner]
+  const practice = useMemo(() => buildPracticeSequence(sheet.lines), [sheet.lines]);
+  // Same song, same key: the deck remembers which sheet it came from by its contents.
+  const songKey = useMemo(
+    () => [sheet.song, sheet.artist, ...practice.items.map((item) => `${item.line}.${item.mark}.${item.name}`)].join("|"),
+    [sheet.song, sheet.artist, practice.items]
   );
+  const inDeck = useDeck((state) => state.source === "song" && state.song?.key === songKey);
+  const deckItems = useDeck((state) => state.song?.items);
+  const current = usePlayback((state) => state.current);
+  const active = usePlayback((state) => state.isPlaying || state.paused);
+  const playing =
+    inDeck && active && current?.index != null ? (deckItems?.[current.index] ?? null) : null;
 
   const facts = [
     sheet.key && `Key ${sheet.key}`,
@@ -483,7 +480,7 @@ function SheetView({
           </a>
         )}
 
-        <PracticeBar sheet={sheet} owner={owner} />
+        <PracticeButton sheet={sheet} songKey={songKey} practice={practice} inDeck={inDeck} />
 
         {/* Every chord in the song */}
         <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Chords in this song">
@@ -504,7 +501,7 @@ function SheetView({
             line={line}
             activeChord={activeChord}
             onChord={onChord}
-            playingMark={playing?.line === index ? playing.mark : null}
+            playingMark={playing?.line === index ? (playing.mark ?? null) : null}
           />
         ))}
       </div>
@@ -513,146 +510,73 @@ function SheetView({
 }
 
 /**
- * Play the song through: its chords in order, each for half a bar to two bars,
- * in the strumming pattern and tempo of the pattern builder.
+ * Load the song's chords into the deck, in order, and start the player. The
+ * player at the bottom of the screen does the rest; this sheet highlights along.
  */
-function PracticeBar({ sheet, owner }: { sheet: SongSheet; owner: string }) {
-  const customChords = useCustomChords((state) => state.chords);
-  const { items, skipped } = useMemo(
-    () => buildPracticeSequence(sheet.lines, customChords),
-    [sheet.lines, customChords]
-  );
-  const practice = usePlayback((state) => state.practice);
-  const practiceIndex = usePlayback((state) => state.practiceIndex);
-  const bpm = usePlayback((state) => state.bpm);
-  const setBpm = usePlayback((state) => state.setBpm);
-  const stepsPerChord = usePlayback((state) => state.stepsPerChord);
-  const setStepsPerChord = usePlayback((state) => state.setStepsPerChord);
-  const playPractice = usePlayback((state) => state.playPractice);
+function PracticeButton({
+  sheet,
+  songKey,
+  practice,
+  inDeck,
+}: {
+  sheet: SongSheet;
+  songKey: string;
+  practice: ReturnType<typeof buildPracticeSequence>;
+  inDeck: boolean;
+}) {
+  const { items, skipped } = practice;
+  const current = usePlayback((state) => state.current);
   const isPlaying = usePlayback((state) => state.isPlaying);
-  const pause = usePlayback((state) => state.pause);
-  const resume = usePlayback((state) => state.resume);
-  const stop = usePlayback((state) => state.stop);
-  const loadChord = useBoardStore((state) => state.loadChord);
+  const paused = usePlayback((state) => state.paused);
+  const setBoard = useBoardStore((state) => state.setBoard);
 
-  const running = practice?.owner === owner;
-  const index = running ? practiceIndex : null;
-  const now = index !== null ? items[index] : null;
-  const next = index !== null ? items[(index + 1) % items.length] : items[0];
-
-  const paused = running && !isPlaying;
-
-  const toggle = async () => {
-    if (running) {
-      if (paused) {
-        await strumEngine.unlock();
-        resume();
-      } else {
-        pause();
-      }
-      return;
-    }
+  const start = async () => {
     await strumEngine.unlock();
+    const { defaultSteps, loadSong } = useDeck.getState();
+    const deck = items.map((item) =>
+      deckChordFromShape(item.shape, defaultSteps, { name: item.name, line: item.line, mark: item.mark })
+    );
+    loadSong({ key: songKey, title: sheet.song, items: deck });
     // Show the first shape straight away rather than when its first strum sounds.
-    loadChord(items[0].shape);
-    playPractice({ owner, items });
+    setBoard(deck[0].board);
+    usePlayback.getState().play();
   };
 
+  const position = inDeck && (isPlaying || paused) && current?.index != null ? current.index + 1 : null;
+
   return (
-    <section className="ui-panel mt-4 rounded-lg p-3" aria-label="Practice this song" data-testid="practice-bar">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wider text-subtle uppercase">Practice this song</p>
-          <p className="mt-0.5 text-xs text-muted" aria-live="polite">
+    <div className="ui-panel mt-4 flex flex-wrap items-center gap-3 rounded-lg p-3" data-testid="practice-bar">
+      {inDeck ? (
+        <>
+          <AudioLines className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-ink-soft" aria-live="polite" data-testid="practice-status">
+            {position
+              ? `${paused ? "Paused at chord" : "Playing chord"} ${position} of ${items.length} in the player below`
+              : `In the player below: ${items.length} chords. Press Play there.`}
+          </p>
+        </>
+      ) : (
+        <>
+          <button
+            onClick={start}
+            disabled={items.length === 0}
+            data-testid="practice-toggle"
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Play className="h-4 w-4" fill="currentColor" />
+            Practise this song
+          </button>
+          <p className="min-w-0 text-xs text-muted">
             {items.length === 0
               ? "No playable chords in this sheet."
-              : running && now
-                ? `${paused ? "Paused at chord" : "Chord"} ${index! + 1} of ${items.length}`
-                : `${items.length} chord changes, played in your strumming pattern`}
+              : `Plays its ${items.length} chord changes in your strumming pattern.`}
           </p>
-        </div>
-        <div className="flex shrink-0 gap-1.5">
-          <button
-            onClick={toggle}
-            disabled={items.length === 0}
-            aria-pressed={running && !paused}
-            data-testid="practice-toggle"
-            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {running && !paused ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            {!running ? "Play song" : paused ? "Resume" : "Pause"}
-          </button>
-          {running && (
-            <button
-              onClick={stop}
-              aria-label="Stop and go back to the start"
-              title="Stop and go back to the start"
-              data-testid="practice-stop"
-              className="flex cursor-pointer items-center rounded-lg border border-edge bg-card px-2.5 py-2 text-muted transition hover:border-edge-strong hover:text-ink"
-            >
-              <Square className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {items.length > 0 && (
-        <div className="mt-3 grid grid-cols-2 gap-2" aria-live="off">
-          <div className="rounded-md border border-line bg-card px-3 py-2">
-            <p className="text-[11px] tracking-wider text-subtle uppercase">Now</p>
-            <p className="ui-heading truncate text-3xl leading-tight text-accent" data-testid="practice-now">
-              {now?.name ?? "—"}
-            </p>
-          </div>
-          <div className="rounded-md border border-line bg-card px-3 py-2">
-            <p className="text-[11px] tracking-wider text-subtle uppercase">{running ? "Next" : "First"}</p>
-            <p className="ui-heading truncate text-3xl leading-tight text-ink-soft" data-testid="practice-next">
-              {next?.name ?? "—"}
-            </p>
-          </div>
-        </div>
+        </>
       )}
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2 text-xs text-muted">
-          Each chord
-          <div role="radiogroup" aria-label="How long each chord lasts" className="flex gap-1">
-            {STEPS_PER_CHORD_OPTIONS.map((option) => (
-              <button
-                key={option.steps}
-                role="radio"
-                aria-checked={stepsPerChord === option.steps}
-                onClick={() => setStepsPerChord(option.steps)}
-                className={`cursor-pointer rounded-md border px-2 py-1 text-xs transition ${
-                  stepsPerChord === option.steps
-                    ? "border-accent text-accent"
-                    : "border-edge text-muted hover:border-edge-strong hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs text-muted">
-          Tempo
-          <input
-            type="range"
-            min={50}
-            max={200}
-            value={bpm}
-            onChange={(event) => setBpm(Number(event.target.value))}
-            className="w-24 accent-accent"
-          />
-          <span className="w-14 font-mono text-ink-soft">{bpm} BPM</span>
-        </label>
-      </div>
-
       {skipped.length > 0 && (
-        <p className="mt-2 text-xs text-subtle">Skipped (no shape in the first five frets): {skipped.join(", ")}</p>
+        <p className="basis-full text-xs text-subtle">Skipped (no shape in the first five frets): {skipped.join(", ")}</p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -734,12 +658,8 @@ function ChordChip({
   onChord: (name: string) => void;
   pill?: boolean;
 }) {
-  const customChords = useCustomChords((state) => state.chords);
   // Unknown spellings (e.g. "N.C.", unusual extensions) can't be shown.
-  const inLibrary = useMemo(
-    () => Boolean(findLibraryChord(name, customChords)) || buildChord(name).ok,
-    [name, customChords]
-  );
+  const inLibrary = useMemo(() => Boolean(findLibraryChord(name)) || buildChord(name).ok, [name]);
   const base = pill ? "rounded-md border px-2 py-0.5 font-mono text-sm" : "";
 
   if (!inLibrary) {
