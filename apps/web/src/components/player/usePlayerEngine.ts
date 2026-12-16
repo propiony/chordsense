@@ -40,6 +40,13 @@ export function usePlayerEngine() {
       while (!finished && nextStepTime < now + SCHEDULE_AHEAD) {
         // Read the deck fresh every step, so edits apply while it plays.
         const items = activeChords(useDeck.getState());
+        // Freestyle: you picked another chord. It starts on this step.
+        const jump = playback().jump;
+        if (jump !== null) {
+          playback().requestJump(null);
+          index = jump;
+          stepsIntoChord = 0;
+        }
         if (index >= items.length) {
           index = 0;
           stepsIntoChord = 0;
@@ -82,7 +89,8 @@ export function usePlayerEngine() {
 
         if (item) {
           stepsIntoChord += 1;
-          if (stepsIntoChord >= item.steps) {
+          // Freestyle holds the chord until you pick another; auto moves on after its length.
+          if (playback().mode === "auto" && stepsIntoChord >= item.steps) {
             stepsIntoChord = 0;
             index += 1;
             if (index >= items.length) {

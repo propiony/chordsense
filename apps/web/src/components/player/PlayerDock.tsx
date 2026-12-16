@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Pause, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play, Plus, Repeat, SkipBack, SkipForward, Square, Trash2, X } from "lucide-react";
 import { strumEngine } from "../../lib/audio/strumEngine";
 import { fretsToNotes, fretsToShape, soundingFrets } from "../../lib/music/board";
 import { detectChord } from "../../lib/music/chordDetection";
 import { presetName } from "../../lib/music/pattern";
 import { useBoardStore } from "../../store/boardStore";
-import { activeChords, CHORD_LENGTHS, lengthLabel, useDeck } from "../../store/deckStore";
-import { usePlayback } from "../../store/playbackStore";
+import { activeChords, CHORD_LENGTHS, lengthLabel, useDeck, type ChordSteps } from "../../store/deckStore";
+import { usePlayback, type PlayMode } from "../../store/playbackStore";
 import { usePlayerEngine } from "./usePlayerEngine";
 
 /**
@@ -25,13 +25,16 @@ export default function PlayerDock() {
   const loop = usePlayback((state) => state.loop);
   const setLoop = usePlayback((state) => state.setLoop);
   const pattern = usePlayback((state) => state.pattern);
+  const mode = usePlayback((state) => state.mode);
+  const setMode = usePlayback((state) => state.setMode);
   const { play, pause, stop } = usePlayback.getState();
+  const free = mode === "free";
 
   const mine = useDeck((state) => state.mine);
   const song = useDeck((state) => state.song);
   const source = useDeck((state) => state.source);
   const items = useDeck(activeChords);
-  const { add, use, clear } = useDeck.getState();
+  const { add, use, clear, setAllSteps } = useDeck.getState();
 
   const positions = useBoardStore((state) => state.positions);
   const mutedStrings = useBoardStore((state) => state.mutedStrings);
@@ -70,12 +73,51 @@ export default function PlayerDock() {
     add({ name: held.name, shape: held.shape, board: { positions, mutedStrings } });
   };
 
-  const pick = (id: string) => {
+  /** Freestyle: change to another chord now (or, while paused, when Play resumes). */
+  const goTo = (index: number) => {
+    const target = ((index % items.length) + items.length) % items.length;
+    const playback = usePlayback.getState();
+    if (playback.isPlaying) {
+      playback.requestJump(target);
+      return;
+    }
+    playback.savePosition({ step: playback.position?.step ?? 0, index: target, stepsIntoChord: 0 });
+    playback.setCurrent({ step: playback.current?.step ?? 0, index: target });
+    setBoard(items[target].board);
+  };
+
+  const pick = (id: string, index: number) => {
+    // Freestyle, once started: clicking a chord moves to it.
+    if (free && active) {
+      setSelectedId(null);
+      goTo(index);
+      return;
+    }
     setSelectedId((currentId) => (currentId === id ? null : id));
     const item = items.find((entry) => entry.id === id);
     // While playing, the player decides what is on the fretboard.
     if (item && !isPlaying) setBoard(item.board);
   };
+
+  // Freestyle: ← and → move to the previous and next chord.
+  useEffect(() => {
+    if (!free || !active || items.length === 0) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const from = usePlayback.getState().jump ?? usePlayback.getState().current?.index ?? 0;
+      goTo(from + (event.key === "ArrowRight" ? 1 : -1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // Every chord the same length? Then that length shows as chosen for "All chords".
+  const sharedSteps: ChordSteps | null =
+    items.length > 0 && items.every((item) => item.steps === items[0].steps) ? items[0].steps : null;
 
   // Keep the chord being played in view in the strip, without scrolling the page.
   const stripRef = useRef<HTMLOListElement>(null);
@@ -94,8 +136,9 @@ export default function PlayerDock() {
       return held ? `Loops the ${held.name} on the fretboard` : "Place a chord on the fretboard, or add chords";
     }
     const position = playingIndex !== null && active ? playingIndex + 1 : null;
-    if (position === null) return `${items.length} chord${items.length === 1 ? "" : "s"}${loop ? " · looping" : ""}`;
-    return `${paused ? "Paused at chord" : "Chord"} ${position} of ${items.length}${loop ? " · looping" : ""}`;
+    const suffix = free ? " · freestyle" : loop ? " · looping" : "";
+    if (position === null) return `${items.length} chord${items.length === 1 ? "" : "s"}${suffix}`;
+    return `${paused ? "Paused at chord" : "Chord"} ${position} of ${items.length}${suffix}`;
   })();
 
   return (
@@ -120,6 +163,18 @@ export default function PlayerDock() {
 
         {/* Transport */}
         <div className="flex shrink-0 items-center gap-2">
+          {free && items.length > 0 && (
+            <button
+              onClick={() => goTo((usePlayback.getState().jump ?? playingIndex ?? 0) - 1)}
+              disabled={!active}
+              aria-label="Previous chord"
+              title="Previous chord (←)"
+              data-testid="player-prev"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-edge bg-control text-ink-soft transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <SkipBack className="h-4 w-4" fill="currentColor" />
+            </button>
+          )}
           <button
             onClick={toggle}
             disabled={items.length === 0 && !held && !isPlaying}
@@ -129,6 +184,18 @@ export default function PlayerDock() {
           >
             {isPlaying ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="ml-0.5 h-6 w-6" fill="currentColor" />}
           </button>
+          {free && items.length > 0 && (
+            <button
+              onClick={() => goTo((usePlayback.getState().jump ?? playingIndex ?? 0) + 1)}
+              disabled={!active}
+              aria-label="Next chord"
+              title="Next chord (→)"
+              data-testid="player-next"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-edge bg-control text-ink-soft transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <SkipForward className="h-4 w-4" fill="currentColor" />
+            </button>
+          )}
           <button
             onClick={stop}
             disabled={!active}
@@ -145,7 +212,7 @@ export default function PlayerDock() {
         <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
           <p className="text-xs text-muted">{isSong ? "Deck · song" : items.length > 0 ? "Deck · my chords" : "Deck is empty"}</p>
           <p className="truncate font-semibold text-ink" title={isSong ? song.title : undefined}>
-            {isSong ? song.title : items.length > 0 ? "My chords" : "Freestyle"}
+            {isSong ? song.title : items.length > 0 ? "My chords" : "Fretboard chord"}
           </p>
           <p className="truncate text-xs text-muted" aria-live="polite" data-testid="player-status">
             {status}
@@ -162,7 +229,64 @@ export default function PlayerDock() {
         </div>
 
         {/* The deck */}
-        <div className="order-last flex min-w-0 basis-full items-stretch gap-2 lg:order-none lg:basis-0 lg:flex-1">
+        <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 lg:order-none lg:basis-0 lg:flex-1">
+          {items.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+              <div role="radiogroup" aria-label="How the deck moves on" className="flex rounded-full border border-edge p-0.5">
+                {(
+                  [
+                    ["auto", "Auto", "Each chord plays for its length, then the next one starts"],
+                    ["free", "Freestyle", "A chord keeps playing until you pick the next one"],
+                  ] as [PlayMode, string, string][]
+                ).map(([value, label, hint]) => (
+                  <button
+                    key={value}
+                    role="radio"
+                    aria-checked={mode === value}
+                    title={hint}
+                    onClick={() => setMode(value)}
+                    data-testid={`mode-${value}`}
+                    className={`cursor-pointer rounded-full px-2.5 py-0.5 font-medium transition ${
+                      mode === value ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {free ? (
+                <span>
+                  {active
+                    ? "Click a chord, or use ← → or the skip buttons, to move on."
+                    : "Press Play: the first chord keeps going until you pick the next."}
+                </span>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <span>All chords</span>
+                  <div role="radiogroup" aria-label="Length of every chord" className="flex gap-1">
+                    {CHORD_LENGTHS.map((length) => (
+                      <button
+                        key={length.steps}
+                        role="radio"
+                        aria-checked={sharedSteps === length.steps}
+                        onClick={() => setAllSteps(length.steps)}
+                        data-testid={`all-${length.steps}`}
+                        className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                          sharedSteps === length.steps
+                            ? "border-accent bg-accent/12 font-semibold text-accent-strong"
+                            : "border-edge text-ink-soft hover:border-edge-strong"
+                        }`}
+                      >
+                        {length.label}
+                      </button>
+                    ))}
+                  </div>
+                  {sharedSteps === null && <span className="text-subtle">mixed</span>}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex min-w-0 items-stretch gap-2">
           {items.length === 0 ? (
             <p className="flex flex-1 items-center rounded-lg border border-dashed border-edge px-3 py-2 text-xs leading-5 text-muted">
               <span className="sm:hidden">Add chords with + in the chord library.</span>
@@ -183,12 +307,16 @@ export default function PlayerDock() {
                 return (
                   <li key={item.id} className="shrink-0">
                     <button
-                      onClick={() => pick(item.id)}
+                      onClick={() => pick(item.id, index)}
                       data-index={index}
                       data-testid={`deck-chord-${index}`}
                       aria-current={now ? "step" : undefined}
                       aria-expanded={editing}
-                      title={`${item.name} · ${item.shape} · ${lengthLabel(item.steps)}. Click to edit.`}
+                      title={
+                        free && active
+                          ? `${item.name} · ${item.shape}. Click to play it next.`
+                          : `${item.name} · ${item.shape} · ${lengthLabel(item.steps)}. Click to edit.`
+                      }
                       className={`flex h-14 w-18 cursor-pointer flex-col items-center justify-center rounded-lg border transition ${
                         now
                           ? "border-accent bg-accent text-on-accent"
@@ -198,7 +326,9 @@ export default function PlayerDock() {
                       }`}
                     >
                       <span className="max-w-16 truncate font-mono text-[15px] font-semibold">{item.name}</span>
-                      <span className={`text-[11px] ${now ? "text-on-accent/85" : "text-muted"}`}>{lengthLabel(item.steps)}</span>
+                      <span className={`text-[11px] ${now ? "text-on-accent/85" : "text-muted"}`}>
+                        {free ? "hold" : lengthLabel(item.steps)}
+                      </span>
                     </button>
                   </li>
                 );
@@ -230,6 +360,7 @@ export default function PlayerDock() {
               </button>
             )}
           </div>
+          </div>
         </div>
 
         {/* Settings */}
@@ -254,11 +385,12 @@ export default function PlayerDock() {
             </a>
             <button
               onClick={() => setLoop(!loop)}
+              disabled={free}
               aria-pressed={loop}
               title={loop ? "Looping: starts again after the last chord" : "Stops after the last chord"}
               className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
                 loop ? "border-accent-2 bg-accent-2/12 text-accent-2" : "border-edge text-muted hover:text-ink"
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <Repeat className="h-3 w-3" /> Loop {loop ? "on" : "off"}
             </button>

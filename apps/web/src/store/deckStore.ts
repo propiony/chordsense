@@ -60,6 +60,8 @@ interface DeckState {
   defaultSteps: ChordSteps;
   add: (chord: Omit<DeckChord, "id" | "steps">) => void;
   setSteps: (id: string, steps: ChordSteps) => void;
+  /** Give every chord in the list being played the same length. */
+  setAllSteps: (steps: ChordSteps) => void;
   move: (id: string, by: -1 | 1) => void;
   remove: (id: string) => void;
   /** Empty the list being played: your chords, or unload the song. */
@@ -104,6 +106,11 @@ export const useDeck = create<DeckState>()(
       setSteps: (id, steps) =>
         set((state) => ({
           ...updateActive(state, (items) => items.map((item) => (item.id === id ? { ...item, steps } : item))),
+          defaultSteps: steps,
+        })),
+      setAllSteps: (steps) =>
+        set((state) => ({
+          ...updateActive(state, (items) => items.map((item) => ({ ...item, steps }))),
           defaultSteps: steps,
         })),
       move: (id, by) =>

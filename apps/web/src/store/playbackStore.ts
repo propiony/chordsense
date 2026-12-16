@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { EMPTY_BAR, PRESETS, type Stroke } from "../lib/music/pattern";
 
+/**
+ * auto: each chord plays for its length, then the next one starts.
+ * free: the chord keeps playing until you pick another (click it, or Previous / Next).
+ */
+export type PlayMode = "auto" | "free";
+
 /** Where playback is: the pattern step, which deck chord, and how far into it. */
 export interface PlayPosition {
   step: number;
@@ -17,6 +23,11 @@ interface PlaybackState {
   /** Start again from the first chord after the last, or stop there. */
   loop: boolean;
   setLoop: (loop: boolean) => void;
+  mode: PlayMode;
+  setMode: (mode: PlayMode) => void;
+  /** Freestyle: the deck chord to change to on the next step. */
+  jump: number | null;
+  requestJump: (index: number | null) => void;
 
   isPlaying: boolean;
   /** Paused: Play carries on from `position` instead of the start. */
@@ -43,6 +54,10 @@ export const usePlayback = create<PlaybackState>((set) => ({
   setPattern: (updater) => set((state) => ({ pattern: updater(state.pattern) })),
   loop: true,
   setLoop: (loop) => set({ loop }),
+  mode: "auto",
+  setMode: (mode) => set({ mode }),
+  jump: null,
+  requestJump: (jump) => set({ jump }),
 
   isPlaying: false,
   paused: false,
@@ -54,6 +69,6 @@ export const usePlayback = create<PlaybackState>((set) => ({
   play: () =>
     set((state) => ({ isPlaying: true, paused: false, position: state.paused ? state.position : null })),
   pause: () => set({ isPlaying: false, paused: true }),
-  stop: () => set({ isPlaying: false, paused: false, position: null, current: null }),
-  restart: () => set({ paused: false, position: null, current: null }),
+  stop: () => set({ isPlaying: false, paused: false, position: null, current: null, jump: null }),
+  restart: () => set({ paused: false, position: null, current: null, jump: null }),
 }));
