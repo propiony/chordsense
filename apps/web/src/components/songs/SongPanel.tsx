@@ -9,6 +9,8 @@ import { strumEngine } from "../../lib/audio/strumEngine";
 import { usePlayback } from "../../store/playbackStore";
 import { deckChordFromShape, useDeck } from "../../store/deckStore";
 import { useBoardStore } from "../../store/boardStore";
+import { useUi } from "../../store/uiStore";
+import { EXAMPLE_SHEET } from "../../lib/music/exampleSheet";
 import type { SheetLine, SongSearchResult, SongSheet } from "../../types/song";
 
 /**
@@ -49,9 +51,21 @@ function usePlayChord() {
 export default function SongPanel() {
   // The hosted site can't search, so it starts on (and stays in) paste mode.
   const [mode, setMode] = useState<Mode>(SONG_SEARCH_ENABLED ? "search" : "paste");
+  const exampleRequest = useUi((state) => state.exampleSheetRequest);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // "Try it" in the welcome strip: show the example sheet in paste mode.
+  const [seenRequest, setSeenRequest] = useState(exampleRequest);
+  if (exampleRequest !== seenRequest) {
+    setSeenRequest(exampleRequest);
+    setMode("paste");
+  }
+  useEffect(() => {
+    if (exampleRequest > 0) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [exampleRequest]);
 
   return (
-    <aside className="ui-card flex max-h-[calc(100vh-9rem)] flex-col rounded-2xl xl:sticky xl:top-6">
+    <aside ref={panelRef} className="ui-card flex scroll-mt-6 max-h-[calc(100vh-9rem)] flex-col rounded-2xl xl:sticky xl:top-6">
       <div className="p-5 pb-0">
         <h2 className="ui-heading text-2xl text-ink">Song chords</h2>
         <p className="mt-1 text-xs text-subtle">
@@ -260,14 +274,8 @@ function PasteMode() {
   const [error, setError] = useState<string | null>(null);
   const { activeChord, setActiveChord, playChord } = usePlayChord();
 
-  // Keep the paste for this browser session, like the custom chords.
-  useEffect(() => {
-    sessionStorage.setItem(PASTE_STORAGE_KEY, JSON.stringify({ title, text }));
-  }, [title, text]);
-
-  const onShow = (event: FormEvent) => {
-    event.preventDefault();
-    const { lines, chords } = parseChordSheet(text);
+  const show = (sheetTitle: string, sheetText: string) => {
+    const { lines, chords } = parseChordSheet(sheetText);
     if (chords.length === 0) {
       setError("No chords found. Put chords on their own line above the lyrics, or inline like [G]Amazing [C]grace.");
       return;
@@ -275,7 +283,7 @@ function PasteMode() {
     setError(null);
     setActiveChord(null);
     setShown({
-      song: title.trim() || "Pasted sheet",
+      song: sheetTitle.trim() || "Pasted sheet",
       artist: "",
       key: null,
       capo: null,
@@ -285,6 +293,26 @@ function PasteMode() {
       lines,
       url: "",
     });
+  };
+
+  // "Try it" in the welcome strip loads the example sheet.
+  const exampleRequest = useUi((state) => state.exampleSheetRequest);
+  const [seenRequest, setSeenRequest] = useState(exampleRequest);
+  if (exampleRequest !== seenRequest) {
+    setSeenRequest(exampleRequest);
+    setTitle(EXAMPLE_SHEET.title);
+    setText(EXAMPLE_SHEET.text);
+    show(EXAMPLE_SHEET.title, EXAMPLE_SHEET.text);
+  }
+
+  // Keep the paste for this browser session, like the custom chords.
+  useEffect(() => {
+    sessionStorage.setItem(PASTE_STORAGE_KEY, JSON.stringify({ title, text }));
+  }, [title, text]);
+
+  const onShow = (event: FormEvent) => {
+    event.preventDefault();
+    show(title, text);
   };
 
   const searchUrl = `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(title.trim())}`;

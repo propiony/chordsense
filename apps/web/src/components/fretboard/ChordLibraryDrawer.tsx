@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Plus, Search, X } from "lucide-react";
 import { buildChord, parseChordName } from "../../lib/music/chordBuilder";
 import { chordToBoard, CHORD_LIBRARY, type ChordGroup, type ChordShape } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
 import { activeChords, useDeck } from "../../store/deckStore";
+import Drawer from "../ui/Drawer";
 import ChordDiagram from "./ChordDiagram";
 
 type Tab = "All" | ChordGroup;
@@ -21,7 +22,6 @@ interface Props {
 export default function ChordLibraryDrawer({ open, onClose, activeName }: Props) {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("All");
-  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const loadChord = useBoardStore((state) => state.loadChord);
@@ -49,43 +49,6 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
   const built = search?.ok ? search.chord : null;
   const error = search && !search.ok && shown.length === 0 ? search.error : null;
 
-  // Focus the search when the drawer opens; stop the page behind from scrolling.
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    // Select the last search, so typing replaces it.
-    inputRef.current?.select();
-    return () => {
-      document.body.style.overflow = overflow;
-      previous?.focus();
-    };
-  }, [open]);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    // Keep Tab inside the drawer while it is open.
-    if (event.key === "Tab" && panelRef.current) {
-      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), input"
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-  };
-
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -100,41 +63,16 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
   };
 
   return (
-    <div
-      className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`}
-      inert={!open}
-      onKeyDown={onKeyDown}
-    >
-      <div
-        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="chord-library-title"
-        data-testid="chord-library"
-        className={`absolute top-0 right-0 bottom-0 flex w-full max-w-[440px] flex-col border-l border-line bg-card shadow-2xl transition-transform duration-200 ease-out ${
-          open ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        <div className="shrink-0 border-b border-line px-5 pt-5 pb-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id="chord-library-title" className="ui-heading text-2xl text-ink">
-              Chord library
-            </h3>
-            <button
-              onClick={onClose}
-              aria-label="Close chord library"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-edge text-ink-soft transition hover:border-accent hover:text-accent"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title="Chord library"
+      titleId="chord-library-title"
+      testId="chord-library"
+      // Select the last search, so typing replaces it.
+      onOpened={() => inputRef.current?.select()}
+      header={
+        <>
           <label htmlFor="chord-lookup" className="mt-3 block text-xs text-muted">
             Search or type any chord
           </label>
@@ -188,7 +126,9 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
               );
             })}
           </div>
-        </div>
+        </>
+      }
+    >
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {built && (
@@ -260,8 +200,7 @@ export default function ChordLibraryDrawer({ open, onClose, activeName }: Props)
             "Click a chord to see it on the fretboard. Press + to add it to the deck."
           )}
         </p>
-      </div>
-    </div>
+    </Drawer>
   );
 }
 

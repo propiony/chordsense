@@ -18,6 +18,12 @@ length with **All chords**. In **Auto** mode each chord plays for its length and
 starts; in **Freestyle** mode a chord keeps playing until you pick the next one (click it, press
 ← / →, or use the skip buttons). With an empty deck the player loops the chord on the fretboard.
 
+**Getting started and help.** First-time visitors see three "Try it" cards above the
+fretboard: open the chord library, play a G – Em – C – D progression, or load *Saare Jahan Se Achha*
+(public domain) as a sheet to practise. Dismiss them with ×. The **?** button in the header (or
+the ? key) opens a Help drawer with a quick start, how each part works, practice ideas and the
+keyboard shortcuts, plus a link to bring the welcome cards back.
+
 Every push to `main` redeploys it through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).
 
