@@ -19,8 +19,8 @@ starts; in **Freestyle** mode a chord keeps playing until you pick the next one 
 ← / →, or use the skip buttons). With an empty deck the player loops the chord on the fretboard.
 
 **Getting started and help.** First-time visitors see three "Try it" cards above the
-fretboard: open the chord library, play a G – Em – C – D progression, or load *Amazing Grace*
-(public domain) as a sheet to practise. Dismiss them with ×. The **?** button in the header (or
+fretboard: open the chord library, play a G – Em – C – D progression, or load the chords of *Gulabi Aankhen*
+(chords only; its lyrics are copyrighted) as a sheet to practise. Dismiss them with ×. The **?** button in the header (or
 the ? key) opens a Help drawer with a quick start, how each part works, practice ideas and the
 keyboard shortcuts, plus a link to bring the welcome cards back.
 
