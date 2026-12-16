@@ -5,6 +5,9 @@ import {
   type StrumDirection,
   type StrumNote,
 } from "../../lib/audio/strumEngine";
+import { shapeToNotes } from "../../lib/music/practice";
+import { useBoardStore } from "../../store/boardStore";
+import { usePlayback } from "../../store/playbackStore";
 
 export type Stroke = StrumDirection | "rest";
 
@@ -47,9 +50,17 @@ interface StrumPatternBuilderProps {
 
 export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuilderProps) {
   const [pattern, setPattern] = useState<Stroke[]>([...PRESETS[0].pattern, ...EMPTY_BAR]);
-  const [bpm, setBpm] = useState(90);
-  const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState<number | null>(null);
+  // Tempo and play state are shared with the song panel's practice mode.
+  const bpm = usePlayback((state) => state.bpm);
+  const setBpm = usePlayback((state) => state.setBpm);
+  const isPlaying = usePlayback((state) => state.isPlaying);
+  const practice = usePlayback((state) => state.practice);
+  const stepsPerChord = usePlayback((state) => state.stepsPerChord);
+  const playPattern = usePlayback((state) => state.playPattern);
+  const stop = usePlayback((state) => state.stop);
+  const setPracticeIndex = usePlayback((state) => state.setPracticeIndex);
+  const loadChord = useBoardStore((state) => state.loadChord);
 
   // The scheduler reads the latest values through refs so that changing the
   // chord, pattern or tempo takes effect on the next step without restarting.
@@ -57,12 +68,14 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
   const patternRef = useRef(pattern);
   const bpmRef = useRef(bpm);
   const onStrumRef = useRef(onStrum);
+  const stepsPerChordRef = useRef(stepsPerChord);
 
   useEffect(() => {
     notesRef.current = notes;
     patternRef.current = pattern;
     bpmRef.current = bpm;
     onStrumRef.current = onStrum;
+    stepsPerChordRef.current = stepsPerChord;
   });
 
   useEffect(() => {
@@ -71,6 +84,9 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
     const pendingTimeouts = new Set<number>();
     let step = 0;
     let nextStepTime = strumEngine.now() + 0.06;
+    // Practice mode: which of the song's chords is playing, and for how many steps so far.
+    let chordIndex = 0;
+    let stepsIntoChord = 0;
 
     const schedule = () => {
       const now = strumEngine.now();
@@ -78,7 +94,12 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
       while (nextStepTime < now + SCHEDULE_AHEAD) {
         const stepIndex = step;
         const stroke = patternRef.current[stepIndex];
-        const chord = notesRef.current;
+        const songChord = practice ? practice.items[chordIndex] : null;
+        // In practice mode the chord comes from the song, not the fretboard, so the
+        // strums scheduled ahead of time already use the next chord.
+        const chord = songChord ? shapeToNotes(songChord.shape) : notesRef.current;
+        const chordChanged = songChord !== null && stepsIntoChord === 0;
+        const playingIndex = chordIndex;
         let delays: Map<number, number> | null = null;
 
         if (stroke !== "rest" && chord.length > 0) {
@@ -93,6 +114,10 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
         const timeout = window.setTimeout(() => {
           pendingTimeouts.delete(timeout);
           setCurrentStep(stepIndex);
+          if (chordChanged && songChord) {
+            loadChord(songChord.shape);
+            setPracticeIndex(playingIndex);
+          }
           if (delays) onStrumRef.current(delays);
         }, Math.max(0, (nextStepTime - now) * 1000));
         pendingTimeouts.add(timeout);
@@ -101,6 +126,14 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
         // Re-check the length every step so filling or clearing bar 2 applies at once.
         step += 1;
         if (step >= loopLength(patternRef.current)) step = 0;
+
+        if (practice) {
+          stepsIntoChord += 1;
+          if (stepsIntoChord >= stepsPerChordRef.current) {
+            stepsIntoChord = 0;
+            chordIndex = (chordIndex + 1) % practice.items.length; // loop the song
+          }
+        }
       }
     };
 
@@ -111,17 +144,19 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
       window.clearInterval(interval);
       pendingTimeouts.forEach((timeout) => window.clearTimeout(timeout));
     };
-  }, [isPlaying]);
+  }, [isPlaying, practice, loadChord, setPracticeIndex]);
 
   const togglePlay = async () => {
     if (isPlaying) {
-      setIsPlaying(false);
-      setCurrentStep(null);
+      stop();
       return;
     }
     await strumEngine.unlock();
-    setIsPlaying(true);
+    playPattern();
   };
+
+  // The highlight only shows while something is playing.
+  const playingStep = isPlaying ? currentStep : null;
 
   const setStep = (index: number) =>
     setPattern((current) =>
@@ -152,7 +187,9 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
             Strumming pattern
           </p>
           <p className="mt-1 text-xs text-subtle">
-            Click a step to cycle down · up · rest. Loops {steps} steps of the chord your fingers hold.
+            {practice
+              ? "Playing your song's chords in this pattern. Change the pattern or tempo while it plays."
+              : `Click a step to cycle down · up · rest. Loops ${steps} steps of the chord your fingers hold.`}
           </p>
         </div>
 
@@ -167,7 +204,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
           }`}
         >
           {isPlaying ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          {isPlaying ? "Stop" : "Play pattern"}
+          {isPlaying ? (practice ? "Stop song" : "Stop") : "Play pattern"}
         </button>
       </div>
 
@@ -215,7 +252,7 @@ export default function StrumPatternBuilder({ notes, onStrum }: StrumPatternBuil
               >
                 {pattern.slice(bar * BAR_STEPS, (bar + 1) * BAR_STEPS).map((stroke, offset) => {
                   const index = bar * BAR_STEPS + offset;
-                  const isCurrent = currentStep === index;
+                  const isCurrent = playingStep === index;
                   const Icon = stroke === "down" ? ArrowDown : stroke === "up" ? ArrowUp : Minus;
 
                   return (
