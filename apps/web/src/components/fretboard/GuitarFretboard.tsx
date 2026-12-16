@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Hand, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Hand, LayoutGrid } from "lucide-react";
 import type { Finger, FingerPosition, GuitarString } from "../../types/guitar";
 import { detectChord } from "../../lib/music/chordDetection";
 import { OPEN_STRING_MIDI } from "../../lib/music/notes";
@@ -8,15 +8,11 @@ import {
   type StrumDirection,
   type StrumNote,
 } from "../../lib/audio/strumEngine";
-import {
-  CHORD_LIBRARY,
-  shapeToFrets,
-  type ChordGroup,
-} from "../../lib/music/chordLibrary";
+import { CHORD_LIBRARY, shapeToFrets } from "../../lib/music/chordLibrary";
 import { useBoardStore } from "../../store/boardStore";
 import { useCustomChords } from "../../store/customChordStore";
 import ChordDisplay from "./ChordDisplay";
-import ChordLookup from "./ChordLookup";
+import ChordLibraryDrawer from "./ChordLibraryDrawer";
 import StrumPatternBuilder from "./StrumPatternBuilder";
 
 const STRINGS: GuitarString[] = [6, 5, 4, 3, 2, 1];
@@ -55,8 +51,6 @@ const FINGER_STYLES: Record<Finger, { dot: string; marker: string }> = {
 };
 
 const FINGERS: Finger[] = ["index", "middle", "ring", "pinky"];
-
-const CHORD_GROUPS: ChordGroup[] = ["Major", "Minor", "7th", "Custom"];
 
 /** One finger pressing two or more strings on the same fret is a barre. */
 function findBarres(positions: FingerPosition[]) {
@@ -97,8 +91,9 @@ export default function GuitarFretboard() {
   const mutedStrings = useBoardStore((state) => state.mutedStrings);
   const setPositions = useBoardStore((state) => state.setPositions);
   const setMutedStrings = useBoardStore((state) => state.setMutedStrings);
-  const loadChord = useBoardStore((state) => state.loadChord);
   const clearBoard = useBoardStore((state) => state.clear);
+
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const [strumAnimation, setStrumAnimation] =
     useState<StrumAnimation>({ id: 0, delays: new Map() });
@@ -167,11 +162,23 @@ export default function GuitarFretboard() {
     animate(new Map());
   };
 
-  // Keyboard: Space / ↓ = down strum, ↑ = up strum, M = mute.
+  // Keyboard: Space / ↓ = down strum, ↑ = up strum, M = mute, / = chord library.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isInteractiveTarget(event.target)) return;
+      if (libraryOpen) return;
+
+      // "/" opens the chord library from anywhere except a text field.
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      if (event.key === "/" && !typing) {
+        event.preventDefault();
+        setLibraryOpen(true);
+        return;
+      }
+      if (isInteractiveTarget(target)) return;
 
       if (event.key === " " || event.key === "ArrowDown") {
         event.preventDefault();
@@ -232,7 +239,6 @@ export default function GuitarFretboard() {
   };
 
   const customChords = useCustomChords((state) => state.chords);
-  const removeCustom = useCustomChords((state) => state.remove);
   const library = [...CHORD_LIBRARY, ...customChords];
 
   /** Library chord whose sounding notes match the board, if any. */
@@ -257,62 +263,36 @@ export default function GuitarFretboard() {
           </p>
         </div>
 
-        <button
-          onClick={clearBoard}
-          className="cursor-pointer rounded-lg border border-edge bg-control px-4 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent"
-        >
-          Clear board
-        </button>
-      </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            onClick={() => setLibraryOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={libraryOpen}
+            title="Chord library (press /)"
+            data-testid="open-chord-library"
+            className="flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover"
+          >
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            Chord library
+            {activeChord && (
+              <span className="rounded bg-on-accent/20 px-1.5 font-mono text-xs">{activeChord.name}</span>
+            )}
+          </button>
 
-      {/* Chord library */}
-      <div className="mb-6 ui-panel rounded-xl p-4">
-        <p className="mb-3 text-xs font-medium tracking-wider text-subtle uppercase">
-          Chord library · click a chord, then strum or play the pattern
-        </p>
-
-        <ChordLookup />
-
-        <div className="flex flex-col gap-2">
-          {CHORD_GROUPS.filter((group) => library.some((chord) => chord.group === group)).map((group) => (
-            <div key={group} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-14 shrink-0 text-xs text-subtle">{group}</span>
-              {library.filter((chord) => chord.group === group).map((chord) => {
-                const isActive = activeChord === chord;
-                const isCustom = group === "Custom";
-
-                return (
-                  <span key={chord.name} className="relative">
-                    <button
-                      onClick={() => loadChord(chord)}
-                      aria-pressed={isActive}
-                      title={`${chord.name} · ${chord.shape}`}
-                      data-testid={`chord-${chord.name}`}
-                      className={`min-w-12 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${
-                        isActive
-                          ? "border-accent bg-accent/15 text-accent-strong"
-                          : "border-edge bg-control text-ink-soft hover:border-edge-strong hover:text-ink"
-                      }`}
-                    >
-                      {chord.name}
-                    </button>
-                    {isCustom && (
-                      <button
-                        onClick={() => removeCustom(chord.name)}
-                        aria-label={`Remove ${chord.name} from custom chords`}
-                        title="Remove"
-                        className="absolute -top-1.5 -right-1.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-edge bg-panel text-muted hover:border-danger hover:text-danger"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          ))}
+          <button
+            onClick={clearBoard}
+            className="cursor-pointer rounded-lg border border-edge bg-control px-4 py-2 text-sm text-ink-soft transition hover:border-accent hover:text-accent"
+          >
+            Clear board
+          </button>
         </div>
       </div>
+
+      <ChordLibraryDrawer
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        activeName={activeChord?.name}
+      />
 
       {/* Finger selector */}
       <div className="mb-6 flex flex-wrap gap-2">
