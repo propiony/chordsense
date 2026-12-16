@@ -1,24 +1,17 @@
 /**
- * The song behind "Try it" on the welcome cards: Gulabi Aankhen (The Train, 1970).
- * Its lyrics are still under copyright, so this is chords only: a simple,
- * beginner-friendly arrangement in A minor. Paste the words under each line to
- * sing along.
+ * A much-loved old Hindustani song, used to try out practice mode. The words are
+ * Muhammad Iqbal's (1904) and are in the public domain; the chords are a simple
+ * arrangement in G.
  */
 export const EXAMPLE_SHEET = {
-  title: "Gulabi Aankhen",
-  text: `{c: Chords only. Paste the words under each line to sing along}
-[Intro]
-Am    G    F    E
-
-[Verse]
-Am         G
-F          E
-Am         G
-F          E        Am
-
-[Chorus]
-F          G
-E          Am
-F          G
-E          Am`,
+  title: "Saare Jahan Se Achha",
+  text: `[Verse 1]
+G     C        G
+Saare jahan se achha
+D                 G
+Hindostan hamara, hamara
+G   C              G
+Hum bulbulein hain iski
+    D                G
+Yeh gulsitan hamara, hamara`,
 };

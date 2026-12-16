@@ -81,7 +81,7 @@ export default function WelcomeStrip() {
           icon={<Music4 className="h-5 w-5" />}
           title="Practise a song"
           text="Paste a song's chords, press Practise this song and play along as the sheet highlights."
-          action="Try Gulabi Aankhen"
+          action="Try Saare Jahan Se Achha"
           onAction={practiseSong}
           testId="welcome-song"
         />
